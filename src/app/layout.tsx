@@ -1,0 +1,3 @@
+import './globals.css';import type {Metadata} from 'next';import Navbar from '@/components/Navbar';import Footer from '@/components/Footer';import Assistant from '@/components/Assistant';import {ToastProvider} from '@/components/toast';
+export const metadata:Metadata={title:'Bechedaw — Community Buy & Sell Marketplace',description:'Buy and sell pre-loved items safely across Bangladesh.'};
+export default function RootLayout({children}:{children:React.ReactNode}){return(<html lang="en"><body><ToastProvider><Navbar/><main className="min-h-[70vh]">{children}</main><Footer/><Assistant/></ToastProvider></body></html>)}
