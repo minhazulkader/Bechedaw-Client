@@ -1,0 +1,20 @@
+import {NextRequest,NextResponse} from 'next/server';import {auth} from '@/lib/auth';
+export async function POST(req:NextRequest){
+  try{
+    const{message,history=[]}=await req.json();
+    if(!message)return NextResponse.json({reply:'Please tell me what you are looking for.'});
+    const api=process.env.NEXT_PUBLIC_API_URL||'http://localhost:5000/api';
+    const ctxRes=await fetch(`${api}/assistant/context?q=${encodeURIComponent(message)}`).catch(()=>null);
+    const ctx=ctxRes?.ok?await ctxRes.json():{data:[]};
+    const listings=ctx.data||[];
+    const key=process.env.GEMINI_API_KEY;
+    if(!key)return NextResponse.json({reply:listings.length?`I found ${listings.length} real listing(s). Open them below — prices and availability are from the live catalogue.`:'No matching approved listings found right now. Try browsing categories.',listings:listings.slice(0,6)});
+    // Verify session if present (assistant works for guests with public data only)
+    try{await auth.api.getSession({headers:req.headers})}catch{}
+    const prompt=`You are the Bechedaw Assistant for a Bangladeshi buy/sell marketplace. Answer helpfully about buying, selling, payments (Stripe checkout), and reviews. ONLY recommend products from this verified list — never invent products, prices or availability. If nothing matches, say so and suggest categories.\nVERIFIED LISTINGS:\n${JSON.stringify(listings)}\nConversation:\n${[...history.map((h:never)=>JSON.stringify(h)),JSON.stringify(message)].join('\n')}`;
+    const g=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+    if(!g.ok)throw new Error('Gemini error');
+    const gj=await g.json();const reply=gj.candidates?.[0]?.content?.parts?.[0]?.text||'I could not generate an answer.';
+    return NextResponse.json({reply,listings:listings.slice(0,6)});
+  }catch(e){return NextResponse.json({reply:'The assistant hit an error. Please try browsing listings directly at /listings.'},{status:200})}
+}
