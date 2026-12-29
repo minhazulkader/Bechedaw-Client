@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';import {auth} from '@/lib/auth';
 export async function POST(req:NextRequest){
   try{
-    const body=await req.json().catch(()=>({}));const history=body.history||[];const message=body.message||[...(body.messages||[])].reverse().find((m:any)=>m.role==='user')?.content||'';
+    const body=await req.json().catch(()=>({}));const history=Array.isArray(body.history)?body.history.slice(-6):[];const rawMsg=body.message||[...(Array.isArray(body.messages)?body.messages:[])].reverse().find((m:any)=>m.role==='user')?.content||'';const message=String(rawMsg).trim().slice(0,500);
     if(!message)return NextResponse.json({reply:'Please tell me what you are looking for.'});
     const rawApi=(process.env.NEXT_PUBLIC_API_URL||'http://localhost:5000/api').trim().replace(/\/+$/,'');
     const api=rawApi.endsWith('/api')?rawApi:`${rawApi}/api`;

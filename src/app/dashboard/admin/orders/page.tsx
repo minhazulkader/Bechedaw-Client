@@ -1,6 +1,208 @@
-'use client';import {useEffect,useState} from 'react';import Shell,{adminLinks} from '@/components/DashboardShell';import {apiFetch,fmtBDT,fmtDate} from '@/lib/api';import {Badge,Empty} from '@/components/ui';import {useToast} from '@/components/toast';
-export default function AdminOrders(){const toast=useToast();const[items,setItems]=useState<any[]>([]);const[q,setQ]=useState('');const[os,setOs]=useState('');const[ps,setPs]=useState('');
-async function load(search=q,orderStatus=os,paymentStatus=ps){try{const p=new URLSearchParams();const initQ=typeof window!=='undefined'?new URLSearchParams(window.location.search).get('search'):null;if(initQ&&!search){search=initQ;setQ(initQ)}if(search)p.set('search',search);if(orderStatus)p.set('orderStatus',orderStatus);if(paymentStatus)p.set('paymentStatus',paymentStatus);const j=await apiFetch(`/orders/admin/all?${p}`);setItems(j.data)}catch{}}useEffect(()=>{load()},[]);
-async function handleRefund(id:string){if(!confirm('Mark this order refunded and cancel it? (Stripe refund must also be issued in Stripe dashboard unless automated.)'))return;try{await apiFetch(`/orders/${id}`,{method:'PATCH',body:JSON.stringify({refundRequested:false,paymentStatus:'refunded',orderStatus:'cancelled'})});toast('Order marked refunded/cancelled');load()}catch(e){toast((e as Error).message,false)}}
-return(<Shell title="Manage Orders" links={adminLinks} guard={m=>m.role==='admin'}><div className="flex flex-wrap gap-2 mb-5"><input className="input !w-64" placeholder="Search order ID, buyer or seller…" value={q} onChange={e=>{setQ(e.target.value);load(e.target.value)}}/><select className="input !w-44" value={os} onChange={e=>{setOs(e.target.value);load(q,e.target.value)}}><option value="">All order statuses</option>{['pending','confirmed','shipped','delivered','cancelled'].map(s=><option key={s}>{s}</option>)}</select><select className="input !w-44" value={ps} onChange={e=>{setPs(e.target.value);load(q,os,e.target.value)}}><option value="">All payment statuses</option>{['pending','paid','failed','refunded'].map(s=><option key={s}>{s}</option>)}</select></div>
-{items.length?items.map(o=><div key={o._id} className="card p-4 mb-3 flex flex-wrap justify-between gap-3"><div><p className="font-semibold">{o.listing?.title}</p><p className="text-xs text-stone-400 font-mono">Order {String(o._id).slice(-8)} • Buyer {o.buyer?.name} • Seller {o.seller?.businessName||o.seller?.name} • {fmtDate(o.createdAt)}</p><p className="text-xs text-stone-400 mt-1">Ship to: {o.shippingAddress||'—'}</p></div><p className="font-bold">{fmtBDT(o.amount)}</p><div className="flex gap-2 items-center"><Badge>{o.orderStatus}</Badge><Badge>{o.paymentStatus}</Badge>{o.refundRequested&&<><span className="badge bg-orange-100 text-orange-800">refund requested</span><button className="btn-ghost !py-1" onClick={()=>handleRefund(o._id)}>Handle Refund</button></>}</div></div>):<Empty msg="No orders match."/>}</Shell>);}
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Search } from 'lucide-react';
+import Shell, { adminLinks } from '@/components/DashboardShell';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
+import { Badge, Empty, ErrorBox } from '@/components/ui';
+import { useToast } from '@/components/toast';
+
+export default function AdminOrders() {
+  const toast = useToast();
+  const [items, setItems] = useState<any[]>([]);
+  const [q, setQ] = useState('');
+  const [os, setOs] = useState('');
+  const [ps, setPs] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [refundTarget, setRefundTarget] = useState<any | null>(null);
+  const [refunding, setRefunding] = useState(false);
+
+  async function load(search = q, orderStatus = os, paymentStatus = ps, f = from, t = to) {
+    setLoading(true);
+    setErr('');
+    try {
+      const p = new URLSearchParams();
+      if (search) p.set('search', search);
+      if (orderStatus) p.set('orderStatus', orderStatus);
+      if (paymentStatus) p.set('paymentStatus', paymentStatus);
+      if (f) p.set('from', f);
+      if (t) p.set('to', t);
+      const j = await apiFetch(`/orders/admin/all?${p}`);
+      setItems(Array.isArray(j.data) ? j.data : []);
+    } catch (e) {
+      setErr((e as Error).message || 'Could not load orders.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const initQ =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('search') || '' : '';
+    if (initQ) setQ(initQ);
+    void load(initQ);
+  }, []);
+
+  async function confirmRefund() {
+    if (!refundTarget) return;
+    setRefunding(true);
+    try {
+      await apiFetch(`/orders/${refundTarget._id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ refundRequested: false, paymentStatus: 'refunded', orderStatus: 'cancelled' }),
+      });
+      toast('Order marked refunded/cancelled');
+      setRefundTarget(null);
+      void load();
+    } catch (e) {
+      toast((e as Error).message, false);
+    } finally {
+      setRefunding(false);
+    }
+  }
+
+  function clearFilters() {
+    setQ('');
+    setOs('');
+    setPs('');
+    setFrom('');
+    setTo('');
+    void load('', '', '', '', '');
+  }
+
+  return (
+    <Shell
+      title="Manage Orders"
+      description="Filter platform orders by status or date range and handle refund requests."
+      links={adminLinks}
+      guard={(m) => m.role === 'admin'}
+    >
+      <div className="mb-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="relative sm:col-span-2 lg:col-span-4">
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400"
+          />
+          <input
+            className="input !pl-10"
+            placeholder="Search order ID, buyer or seller…"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              void load(e.target.value, os, ps, from, to);
+            }}
+          />
+        </div>
+        <select
+          className="input lg:col-span-4"
+          aria-label="Filter by order status"
+          value={os}
+          onChange={(e) => {
+            setOs(e.target.value);
+            void load(q, e.target.value, ps, from, to);
+          }}
+        >
+          <option value="">All order statuses</option>
+          {['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'].map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        <select
+          className="input lg:col-span-4"
+          aria-label="Filter by payment status"
+          value={ps}
+          onChange={(e) => {
+            setPs(e.target.value);
+            void load(q, os, e.target.value, from, to);
+          }}
+        >
+          <option value="">All payment statuses</option>
+          {['pending', 'paid', 'failed', 'refunded'].map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        <input
+          type="date"
+          aria-label="From date"
+          className="input lg:col-span-3"
+          value={from}
+          onChange={(e) => {
+            setFrom(e.target.value);
+            void load(q, os, ps, e.target.value, to);
+          }}
+        />
+        <input
+          type="date"
+          aria-label="To date"
+          className="input lg:col-span-3"
+          value={to}
+          onChange={(e) => {
+            setTo(e.target.value);
+            void load(q, os, ps, from, e.target.value);
+          }}
+        />
+      </div>
+      {(q || os || ps || from || to) && (
+        <button className="btn-ghost mb-4 !py-1.5 text-xs" onClick={clearFilters}>
+          Clear filters
+        </button>
+      )}
+
+      {err && <ErrorBox msg={err} />}
+
+      {loading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="card h-24 animate-pulse bg-stone-100" />
+          ))}
+        </div>
+      ) : items.length ? (
+        items.map((o) => (
+          <div
+            key={o._id}
+            className="card mb-3 flex flex-wrap items-center justify-between gap-3 p-4"
+          >
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-900">{o.listing?.title || 'Order'}</p>
+              <p className="font-mono text-xs text-stone-400">
+                Order {String(o._id).slice(-8)} • Buyer {o.buyer?.name} • Seller{' '}
+                {o.seller?.businessName || o.seller?.name} • {fmtDate(o.createdAt)}
+              </p>
+              <p className="mt-1 text-xs text-stone-400">Ship to: {o.shippingAddress || '—'}</p>
+            </div>
+            <p className="font-bold text-brand-700">{fmtBDT(o.amount)}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge>{o.orderStatus}</Badge>
+              <Badge>{o.paymentStatus}</Badge>
+              {o.refundRequested && (
+                <>
+                  <span className="badge bg-orange-100 text-orange-800">refund requested</span>
+                  <button className="btn-ghost btn-sm" onClick={() => setRefundTarget(o)}>
+                    Handle Refund
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        ))
+      ) : (
+        <Empty msg="No orders match." />
+      )}
+
+      <ConfirmDialog
+        open={Boolean(refundTarget)}
+        title="Process refund & cancel order?"
+        description={`Mark order ${refundTarget ? String(refundTarget._id).slice(-8) : ''} as refunded and cancelled? Remember to also issue the Stripe refund in your Stripe dashboard unless automated.`}
+        confirmLabel="Mark refunded"
+        tone="danger"
+        busy={refunding}
+        onConfirm={() => void confirmRefund()}
+        onCancel={() => !refunding && setRefundTarget(null)}
+      />
+    </Shell>
+  );
+}

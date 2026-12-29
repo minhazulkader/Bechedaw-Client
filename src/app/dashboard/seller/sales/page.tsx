@@ -1,4 +1,146 @@
-'use client';import {useEffect,useState} from 'react';import Shell,{sellerLinks} from '@/components/DashboardShell';import {apiFetch,fmtBDT,fmtDate} from '@/lib/api';import {Badge,Empty} from '@/components/ui';import {useToast} from '@/components/toast';
-export default function Sales(){const toast=useToast();const[items,setItems]=useState<never[]>([]);async function load(){try{const j=await apiFetch('/orders/sales');setItems(j.data)}catch{}}useEffect(()=>{load()},[]);
-async function act(id:string,status:string){try{await apiFetch(`/orders/${id}`,{method:'PATCH',body:JSON.stringify({orderStatus:status})});toast('Order '+status);load()}catch(e){toast((e as Error).message,false)}}
-return(<Shell title="Sales" links={sellerLinks} guard={m=>m.role==='seller'&&m.sellerStatus==='approved'}>{items.length?items.map((o:{_id:string;amount:number;orderStatus:string;paymentStatus:string;createdAt:string;shippingAddress?:string;buyer?:{name?:string;email?:string};listing?:{title?:string}})=><div key={o._id} className="card p-5 mb-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="font-bold">{o.listing?.title}</p><p className="text-xs text-stone-400">Buyer: {o.buyer?.name} ({o.buyer?.email}) • {fmtDate(o.createdAt)}</p><p className="text-sm text-stone-500">Ship to: {o.shippingAddress}</p></div><div className="text-right"><p className="font-bold">{fmtBDT(o.amount)}</p><div className="flex gap-1 mt-1 justify-end"><Badge>{o.paymentStatus}</Badge><Badge>{o.orderStatus}</Badge></div></div></div><div className="flex gap-2 mt-3">{o.orderStatus==='pending'||o.orderStatus==='confirmed'?<button className="btn-primary !py-2" onClick={()=>act(o._id,'shipped')}>Mark Shipped</button>:null}{o.orderStatus==='pending'&&<button className="btn-ghost !py-2" onClick={()=>act(o._id,'confirmed')}>Confirm Order</button>}{o.orderStatus==='shipped'&&<button className="btn-ghost !py-2" onClick={()=>act(o._id,'delivered')}>Mark Delivered</button>}</div></div>):<Empty msg="No sales yet."/>}</Shell>)}
+'use client';
+
+import { useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, MapPin, Truck } from 'lucide-react';
+import Shell, { sellerLinks } from '@/components/DashboardShell';
+import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
+import { Badge, Empty, ErrorBox } from '@/components/ui';
+import { useToast } from '@/components/toast';
+import { StaggerGroup, StaggerItem } from '@/components/motion';
+
+type SaleOrder = {
+  _id: string;
+  amount: number;
+  orderStatus: string;
+  paymentStatus: string;
+  createdAt: string;
+  shippingAddress?: string;
+  buyer?: { name?: string; email?: string };
+  listing?: { title?: string };
+};
+
+export default function Sales() {
+  const toast = useToast();
+  const [items, setItems] = useState<SaleOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+
+  async function load() {
+    setLoading(true);
+    setErr('');
+    try {
+      const j = await apiFetch('/orders/sales');
+      setItems(Array.isArray(j.data) ? j.data : []);
+    } catch (e) {
+      setErr((e as Error).message || 'Could not load sales.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function act(id: string, status: string) {
+    try {
+      await apiFetch(`/orders/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ orderStatus: status }),
+      });
+      toast(`Order ${status}`);
+      void load();
+    } catch (e) {
+      toast((e as Error).message, false);
+    }
+  }
+
+  return (
+    <Shell
+      title="Sales"
+      description="Confirm, ship, and complete verified paid orders from buyers."
+      links={sellerLinks}
+      guard={(m) => m.role === 'seller' && m.sellerStatus === 'approved'}
+    >
+      {err && <ErrorBox msg={err} />}
+
+      {loading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="card h-28 animate-pulse bg-stone-100" />
+          ))}
+        </div>
+      ) : items.length ? (
+        <StaggerGroup className="space-y-3">
+          {items.map((o) => {
+            const isPaid = o.paymentStatus === 'paid';
+            return (
+              <StaggerItem key={o._id}>
+                <div className="card p-5 transition hover:border-brand-200">
+                  <div className="flex flex-wrap justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-slate-900">{o.listing?.title || 'Order'}</p>
+                      <p className="mt-0.5 text-xs text-stone-400">
+                        Buyer: {o.buyer?.name || 'Customer'} ({o.buyer?.email || '—'}) •{' '}
+                        {fmtDate(o.createdAt)}
+                      </p>
+                      <p className="mt-1.5 flex items-center gap-1.5 text-sm text-stone-600">
+                        <MapPin size={14} className="shrink-0 text-stone-400" />
+                        <span>Ship to: {o.shippingAddress || '—'}</span>
+                      </p>
+                    </div>
+                    <div className="sm:text-right">
+                      <p className="text-lg font-extrabold text-brand-700">{fmtBDT(o.amount)}</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5 sm:justify-end">
+                        <Badge>{o.paymentStatus}</Badge>
+                        <Badge>{o.orderStatus}</Badge>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    {!isPaid ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
+                        <AlertCircle size={13} className="shrink-0" />
+                        Awaiting verified buyer payment before shipping
+                      </span>
+                    ) : (
+                      <>
+                        {['pending', 'confirmed'].includes(o.orderStatus) && (
+                          <button
+                            className="btn-primary btn-sm"
+                            onClick={() => act(o._id, 'shipped')}
+                          >
+                            <Truck size={14} /> Mark Shipped
+                          </button>
+                        )}
+                        {o.orderStatus === 'pending' && (
+                          <button
+                            className="btn-outline btn-sm"
+                            onClick={() => act(o._id, 'confirmed')}
+                          >
+                            <CheckCircle2 size={14} /> Confirm Order
+                          </button>
+                        )}
+                        {o.orderStatus === 'shipped' && (
+                          <button
+                            className="btn-ghost btn-sm"
+                            onClick={() => act(o._id, 'delivered')}
+                          >
+                            Mark Delivered
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </StaggerItem>
+            );
+          })}
+        </StaggerGroup>
+      ) : (
+        <Empty msg="No sales yet." />
+      )}
+    </Shell>
+  );
+}

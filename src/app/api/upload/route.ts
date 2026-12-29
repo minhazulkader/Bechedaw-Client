@@ -58,9 +58,12 @@ export async function POST(req: NextRequest) {
         { status: 403 }
       );
     }
+    const purpose = req.nextUrl.searchParams.get('purpose') === 'profile' ? 'profile' : 'listing';
     const isAllowed =
-      user.role === 'admin' ||
-      (user.role === 'seller' && user.sellerStatus === 'approved');
+      purpose === 'profile'
+        ? true
+        : user.role === 'admin' ||
+          (user.role === 'seller' && user.sellerStatus === 'approved');
     if (!isAllowed) {
       return NextResponse.json(
         { error: 'Only approved sellers can upload listing images.' },

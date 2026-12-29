@@ -1,10 +1,159 @@
-'use client';import {useState,useRef,useEffect} from 'react';import {MessageCircle,X,Send,Loader2} from 'lucide-react';import {motion,AnimatePresence} from 'framer-motion';
-type Msg={role:string;text:string;links?:{id:string;title:string;price:number}[]};
-export default function Assistant(){const[open,setOpen]=useState(false);const[msgs,setMsgs]=useState<Msg[]>([{role:'a',text:'Hi! I\'m the Bechedaw Assistant. Tell me what you need — e.g. “used iPhone under 30,000 BDT in Dhaka” — and I\'ll suggest real listings.'}]);const[input,setInput]=useState('');const[busy,setBusy]=useState(false);const endRef=useRef<HTMLDivElement>(null);
-useEffect(()=>{endRef.current?.scrollIntoView({behavior:'smooth'})},[msgs,open]);
-async function send(e:React.FormEvent){e.preventDefault();if(!input.trim()||busy)return;const q=input;setInput('');setMsgs(m=>[...m,{role:'u',text:q}]);setBusy(true);try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,history:msgs.slice(-6)})});const j=await r.json();setMsgs(m=>[...m,{role:'a',text:j.reply||j.message||'Sorry, I could not answer.',links:j.listings}]);}catch{setMsgs(m=>[...m,{role:'a',text:'Assistant is unavailable right now. Please browse listings directly.'}])}setBusy(false)}
-return(<><AnimatePresence>{open&&<motion.div initial={{opacity:0,y:16,scale:.97}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:16}} className="fixed bottom-24 right-4 z-[90] w-[calc(100vw-2rem)] max-w-sm card shadow-2xl flex flex-col overflow-hidden">
-<div className="bg-emerald-700 text-white px-4 py-3 flex items-center justify-between"><p className="font-bold">Bechedaw Assistant</p><button onClick={()=>setOpen(false)} aria-label="Close chat" className="rounded-lg p-2 -mr-1.5 hover:bg-emerald-600"><X size={18}/></button></div>
-<div className="h-80 overflow-y-auto p-3 space-y-3 bg-stone-50">{msgs.map((m,i)=><div key={i} className={m.role==='u'?'flex justify-end':'flex'}><div className={`max-w-[85%] px-3 py-2 rounded-2xl text-sm whitespace-pre-wrap ${m.role==='u'?'bg-emerald-600 text-white rounded-br-sm':'bg-white border rounded-bl-sm'}`}>{m.text}{m.links?.map(l=><a key={l.id} href={`/listings/${l.id}`} className="block mt-2 text-emerald-700 font-semibold underline">• {l.title} — ৳{Number(l.price).toLocaleString()}</a>)}</div></div>)}{busy&&<div className="flex items-center gap-2 text-stone-500 text-sm"><Loader2 className="animate-spin" size={16}/>Searching real listings…</div>}<div ref={endRef}/></div>
-<form onSubmit={send} className="p-3 border-t flex gap-2"><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Ask for a product…" className="input !py-2"/><button className="btn-primary !px-3" disabled={busy}><Send size={16}/></button></form></motion.div>}</AnimatePresence>
-<button onClick={()=>setOpen(!open)} className="fixed bottom-5 right-5 z-[90] bg-emerald-600 hover:bg-emerald-700 text-white rounded-full p-4 shadow-xl flex items-center gap-2" aria-label="Open Bechedaw Assistant"><MessageCircle size={22}/><span className="hidden sm:inline font-semibold text-sm pr-1">Assistant</span></button></>)}
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { MessageCircle, Send, Loader2, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { fmtBDT } from '@/lib/api';
+
+type Msg = {
+  role: 'u' | 'a';
+  text: string;
+  links?: { id: string; title: string; price: number }[];
+};
+
+export default function Assistant() {
+  const reduced = useReducedMotion();
+  const [open, setOpen] = useState(false);
+  const [msgs, setMsgs] = useState<Msg[]>([
+    {
+      role: 'a',
+      text: "Hi! I'm the Bechedaw Assistant. Tell me what you need — e.g. \"earbuds under 1,000 BDT in Dhaka\" — and I'll suggest real listings.",
+    },
+  ]);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+  }, [msgs, open, reduced]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    const q = input.trim();
+    if (!q || busy) return;
+    setInput('');
+    setMsgs((m) => [...m, { role: 'u', text: q }]);
+    setBusy(true);
+    try {
+      const r = await fetch('/api/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: q, history: msgs.slice(-6) }),
+      });
+      const j = await r.json();
+      setMsgs((m) => [
+        ...m,
+        {
+          role: 'a',
+          text: j.reply || j.message || 'Sorry, I could not answer.',
+          links: j.listings,
+        },
+      ]);
+    } catch {
+      setMsgs((m) => [
+        ...m,
+        { role: 'a', text: 'Assistant is unavailable right now. Please browse listings directly.' },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="dialog"
+            aria-label="Bechedaw AI Shopping Assistant"
+            initial={{ opacity: 0, y: 14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 14, scale: 0.97 }}
+            transition={{ duration: 0.18 }}
+            className="card fixed bottom-24 right-4 z-[90] flex w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden shadow-2xl"
+          >
+            <div className="flex items-center justify-between bg-brand-700 px-4 py-3 text-white">
+              <p className="font-bold">Bechedaw Assistant</p>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close chat"
+                className="-mr-1.5 rounded-lg p-2 transition hover:bg-brand-600"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="h-80 space-y-3 overflow-y-auto bg-stone-50 p-3">
+              {msgs.map((m, i) => (
+                <div key={i} className={m.role === 'u' ? 'flex justify-end' : 'flex'}>
+                  <div
+                    className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${
+                      m.role === 'u'
+                        ? 'rounded-br-sm bg-brand-700 text-white'
+                        : 'rounded-bl-sm border border-stone-200 bg-white text-slate-800'
+                    }`}
+                  >
+                    {m.text}
+                    {m.links?.map((l) => (
+                      <Link
+                        key={l.id}
+                        href={`/listings/${l.id}`}
+                        className="mt-2 block font-semibold text-brand-700 underline underline-offset-2"
+                      >
+                        • {l.title} — {fmtBDT(Number(l.price))}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              {busy && (
+                <div className="flex items-center gap-2 text-sm text-stone-500">
+                  <Loader2 className="animate-spin" size={16} /> Searching real listings…
+                </div>
+              )}
+              <div ref={endRef} />
+            </div>
+            <form onSubmit={send} className="flex gap-2 border-t border-stone-200 bg-white p-3">
+              <input
+                aria-label="Ask Bechedaw Assistant"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask for a product…"
+                className="input !py-2"
+              />
+              <button
+                type="submit"
+                aria-label="Send message"
+                className="btn-primary !px-3"
+                disabled={busy}
+              >
+                <Send size={16} />
+              </button>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label="Open Bechedaw Assistant"
+        className="fixed bottom-5 right-5 z-[90] flex items-center gap-2 rounded-full bg-brand-700 p-4 text-white shadow-xl transition hover:bg-brand-800"
+      >
+        <MessageCircle size={22} />
+        <span className="hidden pr-1 text-sm font-semibold sm:inline">Assistant</span>
+      </button>
+    </>
+  );
+}

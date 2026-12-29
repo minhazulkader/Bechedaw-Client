@@ -1,4 +1,184 @@
-'use client';import {useEffect,useState} from 'react';import Link from 'next/link';import Shell,{sellerLinks} from '@/components/DashboardShell';import {apiFetch,fmtBDT} from '@/lib/api';import {Badge,Empty} from '@/components/ui';import {useToast} from '@/components/toast';import {Pencil,Trash2,Eye} from 'lucide-react';
-export default function MyListings(){const toast=useToast();const[items,setItems]=useState<never[]>([]);async function load(){try{const j=await apiFetch('/listings/mine');setItems(j.data)}catch{}}useEffect(()=>{load()},[]);
-async function del(id:string){if(!confirm('Remove this listing? Past orders are preserved.'))return;await apiFetch(`/listings/${id}`,{method:'DELETE'});toast('Listing removed');load()}
-return(<Shell title="My Listings" links={sellerLinks} guard={m=>m.role==='seller'&&m.sellerStatus==='approved'}><Link href="/dashboard/seller/listings/new" className="btn-primary mb-5">+ New Listing</Link>{items.length?<div className="space-y-3">{items.map((l:{_id:string;title:string;price:number;status:string;views:number;salesCount:number})=><div key={l._id} className="card p-4 flex flex-wrap items-center gap-3 justify-between"><div className="min-w-[200px]"><p className="font-semibold">{l.title}</p><p className="text-xs text-stone-400 inline-flex gap-2"><span className="inline-flex items-center gap-1"><Eye size={12}/>{l.views}</span> • {l.salesCount} sold</p></div><p className="font-bold">{fmtBDT(l.price)}</p><Badge>{l.status}</Badge><div className="flex gap-2"><Link href={`/listings/${l._id}`} className="btn-ghost !py-2">View</Link><Link href={`/dashboard/seller/listings/${l._id}/edit`} className="btn-ghost !py-2"><Pencil size={14}/> Edit</Link><button className="btn-ghost !py-2 !text-red-600" onClick={()=>del(l._id)}><Trash2 size={14}/> Remove</button></div></div>)}</div>:<Empty msg="No listings yet. Create your first listing — it will be pending until an admin approves it."/>}</Shell>)}
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Eye, ExternalLink, Package, Pencil, PlusCircle, Trash2 } from 'lucide-react';
+import Shell, { sellerLinks } from '@/components/DashboardShell';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import { apiFetch, fmtBDT } from '@/lib/api';
+import { Badge, Empty, ErrorBox } from '@/components/ui';
+import { useToast } from '@/components/toast';
+import { StaggerGroup, StaggerItem } from '@/components/motion';
+
+type SellerListing = {
+  _id: string;
+  slug?: string;
+  title: string;
+  price: number;
+  stock?: number;
+  status: string;
+  views: number;
+  salesCount: number;
+  images?: string[];
+  category?: { name?: string };
+};
+
+export default function MyListings() {
+  const toast = useToast();
+  const [items, setItems] = useState<SellerListing[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<SellerListing | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    setErr('');
+    try {
+      const j = await apiFetch('/listings/mine');
+      setItems(Array.isArray(j.data) ? j.data : []);
+    } catch (e) {
+      setErr((e as Error).message || 'Could not load your listings.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await apiFetch(`/listings/${deleteTarget._id}`, { method: 'DELETE' });
+      toast('Listing removed');
+      setDeleteTarget(null);
+      void load();
+    } catch (e) {
+      toast((e as Error).message, false);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <Shell
+      title="My Listings"
+      description={
+        loading ? 'Loading inventory…' : `${items.length} listing${items.length === 1 ? '' : 's'} total`
+      }
+      actions={
+        <Link href="/dashboard/seller/listings/new" className="btn-primary btn-sm">
+          <PlusCircle size={15} /> New Listing
+        </Link>
+      }
+      links={sellerLinks}
+      guard={(m) => m.role === 'seller' && m.sellerStatus === 'approved'}
+    >
+      {err && (
+        <div className="mb-4">
+          <ErrorBox msg={err} />
+        </div>
+      )}
+
+      {loading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="card h-24 animate-pulse bg-stone-100" />
+          ))}
+        </div>
+      ) : items.length ? (
+        <StaggerGroup className="space-y-3">
+          {items.map((l) => {
+            const isSoldOut = l.status === 'sold' || (typeof l.stock === 'number' && l.stock <= 0);
+            const lowStock = !isSoldOut && typeof l.stock === 'number' && l.stock <= 3;
+            const stockCount =
+              typeof l.stock === 'number' ? l.stock : isSoldOut ? 0 : 1;
+            const img =
+              l.images?.[0] ||
+              'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400';
+            return (
+              <StaggerItem key={l._id}>
+                <div className="card flex flex-col gap-4 p-4 transition hover:border-brand-200 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <img
+                      src={img}
+                      alt={l.title}
+                      className="h-16 w-20 shrink-0 rounded-xl border border-stone-200 bg-white object-contain p-1"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900">{l.title}</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-brand-700">
+                        {fmtBDT(l.price)}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
+                        <span className="inline-flex items-center gap-1">
+                          <Eye size={12} /> {l.views} views
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 font-medium ${
+                            isSoldOut
+                              ? 'text-red-600'
+                              : lowStock
+                                ? 'text-amber-700'
+                                : 'text-stone-500'
+                          }`}
+                        >
+                          <Package size={12} /> {stockCount} in stock
+                        </span>
+                        <span>{l.salesCount} sold</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                    <Badge>{l.status}</Badge>
+                    {l.status === 'approved' && isSoldOut && (
+                      <span className="badge bg-slate-900 text-white">sold out</span>
+                    )}
+                    <div className="flex flex-wrap gap-1.5">
+                      <Link
+                        href={`/listings/${l.slug || l._id}`}
+                        prefetch={true}
+                        className="btn-ghost btn-sm"
+                      >
+                        <ExternalLink size={13} /> View
+                      </Link>
+                      <Link
+                        href={`/dashboard/seller/listings/${l._id}/edit`}
+                        className="btn-outline btn-sm"
+                      >
+                        <Pencil size={13} /> Edit
+                      </Link>
+                      <button
+                        className="btn-ghost btn-sm !text-red-600 hover:!bg-red-50"
+                        onClick={() => setDeleteTarget(l)}
+                      >
+                        <Trash2 size={13} /> Remove
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </StaggerItem>
+            );
+          })}
+        </StaggerGroup>
+      ) : (
+        <Empty msg="No listings yet. Create your first listing — it will be pending until an admin approves it." />
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Remove listing?"
+        description={`"${deleteTarget?.title || 'This listing'}" will be removed from the marketplace. Past orders and order history are preserved.`}
+        confirmLabel="Remove listing"
+        tone="danger"
+        busy={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => !deleting && setDeleteTarget(null)}
+      />
+    </Shell>
+  );
+}

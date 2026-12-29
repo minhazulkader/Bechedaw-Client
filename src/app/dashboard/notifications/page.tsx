@@ -1,5 +1,159 @@
-'use client';import {useEffect,useState} from 'react';import Link from 'next/link';import Shell,{userLinks} from '@/components/DashboardShell';import {apiFetch,fmtDate} from '@/lib/api';import {Empty} from '@/components/ui';import {useToast} from '@/components/toast';
-export default function Notifications(){const toast=useToast();const[items,setItems]=useState<never[]>([]);async function load(){try{const j=await apiFetch('/notifications');setItems(j.data)}catch{}}useEffect(()=>{load()},[]);
-async function read(id:string){await apiFetch(`/notifications/${id}/read`,{method:'PATCH'});load()}
-async function all(){await apiFetch('/notifications/read-all',{method:'PATCH'});toast('All marked read');load()}
-return(<Shell title="Notifications" links={userLinks} guard={()=>true}><button className="btn-ghost mb-4 !py-2" onClick={all}>Mark all read</button>{items.length?items.map((n:{_id:string;title:string;message:string;type:string;read:boolean;link?:string;createdAt:string})=><div key={n._id} className={`card p-4 mb-3 ${!n.read?'border-emerald-300':''}`}><div className="flex justify-between gap-3"><div><p className="font-semibold">{n.title}</p><p className="text-sm text-stone-500">{n.message}</p><p className="text-xs text-stone-400">{fmtDate(n.createdAt)}</p></div>{!n.read&&<button className="btn-primary !py-1.5 h-fit" onClick={()=>read(n._id)}>Mark read</button>}</div>{n.link&&<Link href={n.link} className="text-emerald-700 text-sm font-semibold">Open →</Link>}</div>):<Empty msg="No notifications yet."/>}</Shell>)}
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Bell, CheckCheck } from 'lucide-react';
+import Shell, { adminLinks, sellerLinks, useMe, userLinks } from '@/components/DashboardShell';
+import { apiFetch, fmtDate } from '@/lib/api';
+import { Empty, ErrorBox } from '@/components/ui';
+import { useToast } from '@/components/toast';
+import { StaggerGroup, StaggerItem } from '@/components/motion';
+
+type Notification = {
+  _id: string;
+  title: string;
+  message: string;
+  type: string;
+  read: boolean;
+  link?: string;
+  createdAt: string;
+};
+
+export default function Notifications() {
+  const { me } = useMe();
+  const toast = useToast();
+  const [items, setItems] = useState<Notification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+
+  const links =
+    me?.role === 'admin'
+      ? adminLinks
+      : me?.role === 'seller' && me?.sellerStatus === 'approved'
+        ? sellerLinks
+        : userLinks;
+
+  async function load() {
+    setLoading(true);
+    setErr('');
+    try {
+      const j = await apiFetch('/notifications');
+      setItems(Array.isArray(j.data) ? j.data : []);
+    } catch (e) {
+      setErr((e as Error).message || 'Could not load notifications.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function read(id: string) {
+    try {
+      await apiFetch(`/notifications/${id}/read`, { method: 'PATCH' });
+      void load();
+    } catch (e) {
+      toast((e as Error).message, false);
+    }
+  }
+
+  async function all() {
+    try {
+      await apiFetch('/notifications/read-all', { method: 'PATCH' });
+      toast('All marked read');
+      void load();
+    } catch (e) {
+      toast((e as Error).message, false);
+    }
+  }
+
+  const unreadCount = items.filter((n) => !n.read).length;
+
+  return (
+    <Shell
+      title="Notifications"
+      description={
+        unreadCount ? `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}` : 'All caught up.'
+      }
+      actions={
+        items.length > 0 && unreadCount > 0 ? (
+          <button className="btn-outline btn-sm" onClick={() => void all()}>
+            <CheckCheck size={14} /> Mark all read
+          </button>
+        ) : undefined
+      }
+      links={links}
+      guard={() => true}
+    >
+      {err && (
+        <div className="mb-4">
+          <ErrorBox msg={err} />
+        </div>
+      )}
+      {loading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="card h-20 animate-pulse bg-stone-100" />
+          ))}
+        </div>
+      ) : items.length ? (
+        <StaggerGroup className="space-y-3">
+          {items.map((n) => (
+            <StaggerItem key={n._id}>
+              <div
+                className={`card p-4 transition ${
+                  !n.read ? 'border-brand-300 bg-brand-50/40' : 'hover:border-stone-300'
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <span
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        !n.read ? 'bg-brand-100 text-brand-700' : 'bg-stone-100 text-stone-400'
+                      }`}
+                    >
+                      <Bell size={16} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-2 font-semibold text-slate-900">
+                        <span className="truncate">{n.title}</span>
+                        {!n.read && (
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full bg-brand-600"
+                            aria-label="Unread"
+                          />
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-sm text-stone-600">{n.message}</p>
+                      <p className="mt-1 text-xs text-stone-400">{fmtDate(n.createdAt)}</p>
+                    </div>
+                  </div>
+                  {!n.read && (
+                    <button
+                      className="btn-primary btn-sm shrink-0"
+                      onClick={() => void read(n._id)}
+                    >
+                      Mark read
+                    </button>
+                  )}
+                </div>
+                {n.link && (
+                  <Link
+                    href={n.link}
+                    className="ml-12 mt-2 inline-block text-sm font-semibold text-brand-700 hover:underline"
+                  >
+                    Open →
+                  </Link>
+                )}
+              </div>
+            </StaggerItem>
+          ))}
+        </StaggerGroup>
+      ) : (
+        <Empty msg="No notifications yet." />
+      )}
+    </Shell>
+  );
+}

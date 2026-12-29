@@ -36,6 +36,7 @@ type InitialListing = {
   title: string;
   description: string;
   price: number;
+  stock?: number;
   category: string;
   condition: string;
   location: string;
@@ -114,15 +115,18 @@ export default function ListingForm({ initial }: { initial?: InitialListing }) {
 
   const [cats, setCats] = useState<{ _id: string; name: string }[]>([]);
   const [f, setF] = useState(
-    initial || {
-      title: '',
-      description: '',
-      price: 0,
-      category: '',
-      condition: 'used',
-      location: '',
-      images: [] as string[],
-    }
+    initial
+      ? { ...initial, stock: typeof initial.stock === 'number' ? initial.stock : 1 }
+      : {
+          title: '',
+          description: '',
+          price: 0,
+          stock: 1,
+          category: '',
+          condition: 'used',
+          location: '',
+          images: [] as string[],
+        }
   );
   const [images, setImages] = useState<ImageItem[]>(() =>
     (initial?.images || []).filter(Boolean).map((url) => ({
@@ -320,7 +324,12 @@ export default function ListingForm({ initial }: { initial?: InitialListing }) {
       .map((item) => item.remoteUrl)
       .filter((u): u is string => Boolean(u));
 
-    const body = { ...f, price: Number(f.price), images: uploadedUrls };
+    const body = {
+      ...f,
+      price: Number(f.price),
+      stock: Math.max(initial?._id ? 0 : 1, Math.floor(Number(f.stock ?? 1))),
+      images: uploadedUrls,
+    };
     setSubmitting(true);
     try {
       if (initial?._id) {
@@ -376,6 +385,23 @@ export default function ListingForm({ initial }: { initial?: InitialListing }) {
             value={f.price || ''}
             onChange={(e) => setF({ ...f, price: Number(e.target.value) })}
           />
+        </div>
+        <div>
+          <label className="label">Quantity / Stock *</label>
+          <input
+            required
+            type="number"
+            min={initial?._id ? 0 : 1}
+            max={10000}
+            className="input"
+            value={f.stock ?? 1}
+            onChange={(e) => setF({ ...f, stock: Number(e.target.value) })}
+          />
+          <p className="mt-1 text-xs text-stone-400">
+            {initial?._id
+              ? 'Set above 0 to restock a sold-out listing.'
+              : 'Number of available units for buyers.'}
+          </p>
         </div>
         <div>
           <label className="label">Category *</label>
@@ -459,13 +485,13 @@ export default function ListingForm({ initial }: { initial?: InitialListing }) {
               replaceTargetRef.current = null;
               handleFiles(e.dataTransfer.files);
             }}
-            className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition focus:outline-none focus:ring-2 focus:ring-emerald-200 ${
+            className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition focus:outline-none focus:ring-2 focus:ring-brand-200 ${
               dragging
-                ? 'border-emerald-600 bg-emerald-50'
-                : 'border-stone-300 bg-stone-50 hover:border-emerald-500 hover:bg-emerald-50/40'
+                ? 'border-brand-600 bg-brand-50'
+                : 'border-stone-300 bg-stone-50 hover:border-brand-500 hover:bg-brand-50/40'
             }`}
           >
-            <ImagePlus className="mx-auto mb-2 text-emerald-700" size={28} />
+            <ImagePlus className="mx-auto mb-2 text-brand-700" size={28} />
             <p className="text-sm font-medium text-slate-800">
               Click to select image{MAX_IMAGES - images.length > 1 ? 's' : ''} or drag and drop
             </p>
@@ -515,7 +541,7 @@ export default function ListingForm({ initial }: { initial?: InitialListing }) {
                       </span>
                       <div className="mt-2 h-1.5 w-full max-w-[120px] overflow-hidden rounded-full bg-white/30">
                         <div
-                          className="h-full bg-emerald-400 transition-all duration-150"
+                          className="h-full bg-brand-400 transition-all duration-150"
                           style={{ width: `${item.progress}%` }}
                         />
                       </div>
@@ -544,7 +570,7 @@ export default function ListingForm({ initial }: { initial?: InitialListing }) {
                   {item.status === 'uploaded' && (
                     <span
                       title="Uploaded"
-                      className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-emerald-600/90 px-2 py-0.5 text-[10px] font-semibold text-white"
+                      className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-brand-700/90 px-2 py-0.5 text-[10px] font-semibold text-white"
                     >
                       <CheckCircle2 size={10} />
                       Ready
@@ -557,7 +583,7 @@ export default function ListingForm({ initial }: { initial?: InitialListing }) {
                     type="button"
                     disabled={item.status === 'uploading'}
                     onClick={() => openPicker(item.id)}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-50"
                   >
                     <RefreshCw size={12} />
                     Replace

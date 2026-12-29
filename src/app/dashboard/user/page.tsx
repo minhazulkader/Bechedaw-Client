@@ -1,7 +1,172 @@
-'use client';import {useEffect,useState} from 'react';import Link from 'next/link';import Shell,{userLinks} from '@/components/DashboardShell';import {apiFetch,fmtBDT,fmtDate} from '@/lib/api';import {Stat,Empty,Badge,ErrorBox} from '@/components/ui';
-type S={totalOrders:number;totalSpent:number;wishlistCount:number;recentOrders:never[];recentReviews:never[]};
-export default function UserHome(){const[s,setS]=useState<S|null>(null);const[err,setErr]=useState('');useEffect(()=>{apiFetch('/dashboard/user').then(j=>setS(j.data)).catch(e=>setErr(e.message))},[]);
-return(<Shell title="Buyer Overview" links={userLinks} guard={()=>true}>{err&&<ErrorBox msg={err}/>}{s?<><div className="grid sm:grid-cols-3 gap-4">{[<Stat key="o" label="Total Orders" value={s.totalOrders}/>,<Stat key="sp" label="Total Spent" value={fmtBDT(s.totalSpent)}/>,<Stat key="w" label="Wishlist Items" value={s.wishlistCount}/> ]}</div>
-<h2 className="font-bold text-lg mt-8 mb-3">Recent Orders</h2>{s.recentOrders.length?s.recentOrders.map((o:{_id:string;amount:number;orderStatus:string;paymentStatus:string;createdAt:string;listing?:{title?:string}})=><div key={o._id} className="card p-4 mb-3 flex flex-wrap gap-3 items-center justify-between"><div><p className="font-semibold">{o.listing?.title||'Order'}</p><p className="text-xs text-stone-400">{fmtDate(o.createdAt)}</p></div><p className="font-bold">{fmtBDT(o.amount)}</p><div className="flex gap-2"><Badge>{o.orderStatus}</Badge><Badge>{o.paymentStatus}</Badge></div></div>):<Empty msg="No orders yet. Browse listings to make your first purchase."/>}
-<h2 className="font-bold text-lg mt-8 mb-3">Recent Reviews</h2>{s.recentReviews.length?s.recentReviews.map((r:{_id:string;rating:number;comment:string})=><div key={r._id} className="card p-4 mb-3 text-sm"><span className="text-amber-500">{'★'.repeat(r.rating)}</span> {r.comment}</div>):<p className="text-stone-500 text-sm">No reviews yet.</p>}
-<Link href="/listings" className="btn-primary mt-6">Browse Listings</Link></>:<p className="text-stone-400">Loading stats…</p>}</Shell>)}
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowRight, Heart, ShoppingBag, Wallet } from 'lucide-react';
+import Shell, { userLinks } from '@/components/DashboardShell';
+import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
+import { Empty, Badge, ErrorBox, Stars } from '@/components/ui';
+import { AnimatedNumber, StaggerGroup, StaggerItem } from '@/components/motion';
+
+type S = {
+  totalOrders: number;
+  totalSpent: number;
+  wishlistCount: number;
+  recentOrders: {
+    _id: string;
+    amount: number;
+    orderStatus: string;
+    paymentStatus: string;
+    createdAt: string;
+    listing?: { title?: string };
+  }[];
+  recentReviews: { _id: string; rating: number; comment: string }[];
+};
+
+function MetricCard({
+  icon: Icon,
+  label,
+  value,
+  tone = 'bg-brand-50 text-brand-700',
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: React.ReactNode;
+  tone?: string;
+}) {
+  return (
+    <div className="card flex items-start justify-between gap-3 p-5 transition hover:border-brand-200 hover:shadow-md">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-stone-500">{label}</p>
+        <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900">{value}</p>
+      </div>
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+        <Icon size={18} />
+      </span>
+    </div>
+  );
+}
+
+export default function UserHome() {
+  const [s, setS] = useState<S | null>(null);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    apiFetch('/dashboard/user')
+      .then((j) => setS(j.data))
+      .catch((e) => setErr((e as Error).message || 'Could not load dashboard stats.'));
+  }, []);
+
+  return (
+    <Shell
+      title="Buyer Overview"
+      description="Track your orders, saved items, and marketplace reviews."
+      actions={
+        <Link href="/listings" className="btn-primary btn-sm">
+          Browse Listings <ArrowRight size={14} />
+        </Link>
+      }
+      links={userLinks}
+      guard={() => true}
+    >
+      {err && <ErrorBox msg={err} />}
+      {s ? (
+        <>
+          <StaggerGroup className="grid gap-4 sm:grid-cols-3">
+            <StaggerItem>
+              <MetricCard
+                icon={ShoppingBag}
+                label="Total Orders"
+                value={<AnimatedNumber value={s.totalOrders} />}
+              />
+            </StaggerItem>
+            <StaggerItem>
+              <MetricCard
+                icon={Wallet}
+                label="Total Spent"
+                value={<AnimatedNumber value={s.totalSpent} format={fmtBDT} />}
+                tone="bg-amber-50 text-amber-700"
+              />
+            </StaggerItem>
+            <StaggerItem>
+              <MetricCard
+                icon={Heart}
+                label="Wishlist Items"
+                value={<AnimatedNumber value={s.wishlistCount} />}
+                tone="bg-rose-50 text-rose-600"
+              />
+            </StaggerItem>
+          </StaggerGroup>
+
+          <div className="mb-3 mt-8 flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-slate-900">Recent Orders</h2>
+            <Link
+              href="/dashboard/user/orders"
+              className="text-sm font-semibold text-brand-700 hover:underline"
+            >
+              View all orders →
+            </Link>
+          </div>
+          {s.recentOrders.length ? (
+            <StaggerGroup className="space-y-3">
+              {s.recentOrders.map((o) => (
+                <StaggerItem key={o._id}>
+                  <Link
+                    href={`/dashboard/user/orders/${o._id}`}
+                    className="card flex flex-wrap items-center justify-between gap-3 p-4 transition hover:border-brand-200 hover:shadow-md"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-slate-900">
+                        {o.listing?.title || 'Order'}
+                      </p>
+                      <p className="mt-0.5 text-xs text-stone-400">{fmtDate(o.createdAt)}</p>
+                    </div>
+                    <p className="font-bold text-brand-700">{fmtBDT(o.amount)}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge>{o.orderStatus}</Badge>
+                      <Badge>{o.paymentStatus}</Badge>
+                    </div>
+                  </Link>
+                </StaggerItem>
+              ))}
+            </StaggerGroup>
+          ) : (
+            <Empty msg="No orders yet. Browse listings to make your first purchase." />
+          )}
+
+          <div className="mb-3 mt-8 flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-slate-900">Recent Reviews</h2>
+            <Link
+              href="/dashboard/user/reviews"
+              className="text-sm font-semibold text-brand-700 hover:underline"
+            >
+              View all →
+            </Link>
+          </div>
+          {s.recentReviews.length ? (
+            <div className="space-y-3">
+              {s.recentReviews.map((r) => (
+                <div key={r._id} className="card flex flex-wrap items-start gap-2.5 p-4 text-sm">
+                  <Stars rating={r.rating} size={14} />
+                  <p className="min-w-0 flex-1 text-slate-700">{r.comment}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="card p-6 text-center text-sm text-stone-500">
+              No reviews yet. Reviews unlock after an order is delivered.
+            </div>
+          )}
+        </>
+      ) : (
+        !err && (
+          <div className="grid gap-4 sm:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="card h-24 animate-pulse bg-stone-100" />
+            ))}
+          </div>
+        )
+      )}
+    </Shell>
+  );
+}
