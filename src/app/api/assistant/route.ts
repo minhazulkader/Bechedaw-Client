@@ -3,7 +3,8 @@ export async function POST(req:NextRequest){
   try{
     const body=await req.json().catch(()=>({}));const history=body.history||[];const message=body.message||[...(body.messages||[])].reverse().find((m:any)=>m.role==='user')?.content||'';
     if(!message)return NextResponse.json({reply:'Please tell me what you are looking for.'});
-    const api=process.env.NEXT_PUBLIC_API_URL||'http://localhost:5000/api';
+    const rawApi=(process.env.NEXT_PUBLIC_API_URL||'http://localhost:5000/api').trim().replace(/\/+$/,'');
+    const api=rawApi.endsWith('/api')?rawApi:`${rawApi}/api`;
     const ctxRes=await fetch(`${api}/assistant/context?q=${encodeURIComponent(message)}`).catch(()=>null);
     const ctx=ctxRes?.ok?await ctxRes.json():{data:[]};
     const listings=ctx.data||[];
