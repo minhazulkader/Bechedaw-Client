@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eye, Search, X } from 'lucide-react';
+import { Download, Eye, Search, X } from 'lucide-react';
 import Shell, { adminLinks } from '@/components/DashboardShell';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
+import { openOrderInvoice } from '@/lib/invoice';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
 import { useToast } from '@/components/toast';
 import { broadcastLocalSync, useRealtimeSync } from '@/lib/realtime';
@@ -350,17 +351,29 @@ export default function AdminOrders() {
               </div>
             </dl>
 
-            <div className="mt-5 flex items-center justify-between gap-2">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-stone-400">
                 {detailLoading ? 'Refreshing latest order details…' : 'Live order record'}
               </span>
-              <button
-                type="button"
-                className="btn-primary btn-sm"
-                onClick={() => setDetailOrder(null)}
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-outline btn-sm"
+                  onClick={() => {
+                    const ok = openOrderInvoice(detailOrder);
+                    if (!ok) toast('Please allow pop-ups to open and print the invoice.', false);
+                  }}
+                >
+                  <Download size={14} /> Invoice / Print
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary btn-sm"
+                  onClick={() => setDetailOrder(null)}
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>

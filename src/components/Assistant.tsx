@@ -98,7 +98,7 @@ export default function Assistant() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.97 }}
             transition={{ duration: 0.18 }}
-            className="card fixed bottom-24 right-4 z-[90] flex w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden shadow-2xl"
+            className="card fixed bottom-36 right-4 z-[90] flex w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden shadow-2xl md:bottom-24"
           >
             <div className="flex items-center justify-between bg-brand-700 px-4 py-3 text-white">
               <p className="font-bold">Bechedaw Assistant</p>
@@ -166,7 +166,7 @@ export default function Assistant() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label="Open Bechedaw Assistant"
-        className="fixed bottom-5 right-5 z-[90] flex items-center gap-2 rounded-full bg-brand-700 p-4 text-white shadow-xl transition hover:bg-brand-800"
+        className="fixed bottom-20 right-4 z-[90] flex items-center gap-2 rounded-full bg-brand-700 p-3.5 text-white shadow-xl transition hover:bg-brand-800 md:bottom-5 md:right-5 md:p-4"
       >
         <MessageCircle size={22} />
         <span className="hidden pr-1 text-sm font-semibold sm:inline">Assistant</span>

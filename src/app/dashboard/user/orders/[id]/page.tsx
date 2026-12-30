@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, Check, Download, PackageCheck, RotateCcw } from 'lucide-react';
 import Shell, { userLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
+import { openOrderInvoice } from '@/lib/invoice';
 import { useToast } from '@/components/toast';
 import { Badge, ErrorBox } from '@/components/ui';
 import { useRealtimeSync } from '@/lib/realtime';
@@ -68,16 +69,8 @@ export default function OrderDetail() {
 
   function downloadReceipt() {
     if (!o) return;
-    const esc = (v: unknown) =>
-      String(v ?? '').replace(/[<>&"']/g, (c) =>
-        ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c] || c)
-      );
-    const w = window.open('', '_blank', 'noopener,noreferrer');
-    if (!w) return;
-    w.document.write(
-      `<!doctype html><html><head><title>Bechedaw Receipt</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#111}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border:1px solid #ddd;padding:10px;text-align:left}</style></head><body><h1>Bechedaw.com</h1><h2>Payment Receipt / Invoice</h2><table><tr><td>Order ID</td><td>${esc(o._id)}</td></tr><tr><td>Item</td><td>${esc(o.listing?.title)}</td></tr><tr><td>Seller</td><td>${esc(o.seller?.businessName || o.seller?.name)}</td></tr><tr><td>Amount</td><td>৳${esc(o.amount)}</td></tr><tr><td>Order Status</td><td>${esc(o.orderStatus)}</td></tr><tr><td>Payment Status</td><td>${esc(o.paymentStatus)}</td></tr><tr><td>Shipping</td><td>${esc(o.shippingAddress)}</td></tr><tr><td>Date</td><td>${esc(o.createdAt)}</td></tr></table><p>Generated from your Bechedaw order data.</p><script>window.print()<\/script></body></html>`
-    );
-    w.document.close();
+    const ok = openOrderInvoice(o);
+    if (!ok) toast('Please allow pop-ups to open and print your invoice.', false);
   }
 
   const idx = o ? STEPS.indexOf(o.orderStatus) : -1;

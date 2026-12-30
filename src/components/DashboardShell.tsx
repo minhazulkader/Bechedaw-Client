@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   Bell,
   Heart,
   LayoutDashboard,
+  Menu,
   Package,
   PlusCircle,
   Receipt,
@@ -19,6 +20,7 @@ import {
   Tags,
   User,
   Users,
+  X,
 } from 'lucide-react';
 import { apiFetch, type Me } from '@/lib/api';
 import { useSession } from '@/lib/auth-client';
@@ -145,6 +147,24 @@ export default function Shell({
   const { me, loading, error } = useMe();
   const r = useRouter();
   const path = usePathname();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [path]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDrawerOpen(false);
+        drawerTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
 
   useEffect(() => {
     if (!loading && !me) r.replace('/login');
@@ -224,11 +244,138 @@ export default function Shell({
     );
   }
 
+  const roleLabel = me.role === 'user' ? 'Buyer' : me.role;
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
+      {/* Mobile & Tablet Dashboard Header Bar with 3-line Hamburger Drawer Trigger */}
+      <div className="card mb-5 flex items-center justify-between gap-3 p-3.5 lg:hidden">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            ref={drawerTriggerRef}
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-expanded={drawerOpen}
+            aria-controls="dashboard-sidebar-drawer"
+            aria-label="Open dashboard menu"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
+          >
+            <Menu size={20} />
+          </button>
+          <ProfileAvatar
+            src={me.image}
+            name={me.name}
+            className="h-9 w-9 shrink-0 border border-stone-200 text-sm"
+          />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-slate-900">{me.name}</p>
+            <p className="truncate text-xs font-medium capitalize text-brand-700">
+              {roleLabel} Dashboard
+              {me.role === 'seller' && me.sellerStatus ? ` • ${me.sellerStatus}` : ''}
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/listings"
+          className="btn-ghost btn-sm shrink-0 text-xs text-stone-600"
+        >
+          <ArrowLeft size={14} /> <span className="hidden sm:inline">Marketplace</span>
+        </Link>
+      </div>
+
+      {/* Mobile & Tablet Responsive Sidebar Drawer */}
+      <AnimatePresence>
+        {drawerOpen && (
+          <motion.div
+            id="dashboard-sidebar-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Dashboard navigation menu"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: EASE_OUT }}
+            className="fixed inset-0 z-[70] bg-slate-950/45 backdrop-blur-sm lg:hidden"
+            onClick={() => setDrawerOpen(false)}
+          >
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-full w-full max-w-[290px] flex-col overflow-y-auto border-r border-stone-200 bg-white p-5 pb-24 shadow-2xl md:pb-6"
+            >
+              <div className="flex items-start justify-between gap-2 border-b border-stone-100 pb-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <ProfileAvatar
+                    src={me.image}
+                    name={me.name}
+                    className="h-10 w-10 shrink-0 border border-stone-200 text-sm"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-slate-900">{me.name}</p>
+                    <p className="text-xs font-medium capitalize text-brand-700">
+                      {roleLabel}
+                      {me.role === 'seller' && me.sellerStatus ? ` • ${me.sellerStatus}` : ''}
+                    </p>
+                    <p className="truncate text-[11px] text-stone-400">{me.email}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    drawerTriggerRef.current?.focus();
+                  }}
+                  aria-label="Close dashboard menu"
+                  className="rounded-lg p-1.5 text-stone-500 transition-colors hover:bg-stone-100 hover:text-slate-900"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <nav aria-label="Mobile dashboard navigation" className="mt-4 flex-1 space-y-1">
+                {links.map(([t, h]) => {
+                  const active = path === h;
+                  const Icon = iconFor(h);
+                  return (
+                    <Link
+                      key={h}
+                      href={h}
+                      onClick={() => setDrawerOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex min-h-[44px] items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                        active
+                          ? 'bg-brand-700 font-semibold text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-stone-100 hover:text-brand-800'
+                      }`}
+                    >
+                      <Icon size={17} className="shrink-0" />
+                      <span>{t}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              <div className="mt-5 border-t border-stone-100 pt-4">
+                <Link
+                  href="/listings"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex min-h-[42px] items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-stone-500 transition-colors hover:bg-stone-100 hover:text-brand-700"
+                >
+                  <ArrowLeft size={14} /> Back to Marketplace
+                </Link>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
-        <aside className="shrink-0 lg:w-64">
-          <div className="card p-4 sm:p-5 lg:sticky lg:top-24">
+        {/* Desktop Persistent Sticky Sidebar */}
+        <aside className="hidden shrink-0 lg:block lg:w-64">
+          <div className="card sticky top-24 p-5">
             <div className="flex items-center gap-3">
               <ProfileAvatar
                 src={me.image}
@@ -238,17 +385,14 @@ export default function Shell({
               <div className="min-w-0">
                 <p className="truncate font-bold text-slate-900">{me.name}</p>
                 <p className="text-xs font-medium capitalize text-brand-700">
-                  {me.role === 'user' ? 'Buyer' : me.role}
+                  {roleLabel}
                   {me.role === 'seller' && me.sellerStatus ? ` • ${me.sellerStatus}` : ''}
                 </p>
                 <p className="truncate text-[11px] text-stone-400">{me.email}</p>
               </div>
             </div>
 
-            <nav
-              aria-label="Dashboard navigation"
-              className="mt-4 flex gap-1.5 overflow-x-auto pb-1 lg:mt-5 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0"
-            >
+            <nav aria-label="Dashboard navigation" className="mt-5 flex flex-col gap-1">
               {links.map(([t, h]) => {
                 const active = path === h;
                 const Icon = iconFor(h);
@@ -257,7 +401,7 @@ export default function Shell({
                     key={h}
                     href={h}
                     aria-current={active ? 'page' : undefined}
-                    className={`relative flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                    className={`relative flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
                       active ? 'text-white' : 'text-slate-700 hover:bg-stone-100 hover:text-brand-800'
                     }`}
                   >
@@ -275,7 +419,7 @@ export default function Shell({
               })}
             </nav>
 
-            <div className="mt-5 hidden border-t border-stone-100 pt-4 lg:block">
+            <div className="mt-5 border-t border-stone-100 pt-4">
               <Link
                 href="/listings"
                 className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-stone-500 transition-colors hover:bg-stone-100 hover:text-brand-700"

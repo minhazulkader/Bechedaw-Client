@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Search, ShoppingBag, Menu, X, Bell } from 'lucide-react';
+import { Search, ShoppingBag, Menu, X, Bell, ChevronRight } from 'lucide-react';
 import { useSession, signOut, clearTokenCache } from '@/lib/auth-client';
 import ProfileAvatar, { PROFILE_UPDATED_EVENT } from '@/components/ProfileAvatar';
 import { EASE_OUT } from '@/components/motion';
@@ -309,40 +309,85 @@ export default function Navbar() {
         {open && (
           <motion.div
             id="mobile-nav"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.16, ease: EASE_OUT }}
-            className="space-y-3 border-t bg-white p-4 lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Site navigation"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: EASE_OUT }}
+            className="fixed inset-0 top-16 z-50 bg-slate-950/40 backdrop-blur-sm lg:hidden"
+            onClick={() => setOpen(false)}
           >
-            <form onSubmit={go} className="flex gap-2">
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search listings…"
-                className="input"
-              />
-              <button className="btn-primary shrink-0">Search</button>
-            </form>
-            <nav aria-label="Mobile navigation" className="space-y-1">
-              {[
-                ['Home', '/'],
-                ['Browse', '/listings'],
-                ['Categories', '/categories'],
-                ['About', '/about'],
-                ['Contact', '/contact'],
-                ['Become a Seller', '/become-a-seller'],
-              ].map(([t, h]) => (
-                <Link
-                  key={h}
-                  href={h}
-                  onClick={() => setOpen(false)}
-                  className="block rounded-lg px-2 py-1.5 font-medium hover:bg-stone-100"
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-[calc(100dvh-4rem)] w-full max-w-xs flex-col overflow-y-auto border-r border-stone-200 bg-white p-4 pb-24 shadow-2xl md:pb-6"
+            >
+              <div className="mb-3 flex items-center justify-between border-b border-stone-100 pb-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-stone-500">
+                  Explore Bechedaw
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    mobileBtnRef.current?.focus();
+                  }}
+                  aria-label="Close navigation menu"
+                  className="rounded-lg p-1.5 text-stone-500 transition-colors hover:bg-stone-100 hover:text-slate-900"
                 >
-                  {t}
-                </Link>
-              ))}
-            </nav>
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={go} className="mb-4 flex gap-2">
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Search listings…"
+                  aria-label="Search marketplace listings"
+                  className="input min-h-[42px]"
+                />
+                <button className="btn-primary min-h-[42px] shrink-0 !px-4">Search</button>
+              </form>
+
+              <nav aria-label="Mobile navigation" className="space-y-1">
+                {[
+                  { label: 'Home', href: '/', tabletOnly: false },
+                  { label: 'Browse Listings', href: '/listings', tabletOnly: true },
+                  { label: 'Categories', href: '/categories', tabletOnly: false },
+                  { label: 'Become a Seller', href: '/become-a-seller', tabletOnly: true },
+                  { label: 'About Us', href: '/about', tabletOnly: false },
+                  { label: 'Contact', href: '/contact', tabletOnly: false },
+                  { label: 'Terms & Privacy', href: '/terms', tabletOnly: false },
+                ].map(({ label, href, tabletOnly }) => {
+                  const active = pathname === href;
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`${tabletOnly ? 'hidden md:flex' : 'flex'} min-h-[44px] items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                        active
+                          ? 'bg-brand-50 font-semibold text-brand-800'
+                          : 'text-slate-700 hover:bg-stone-100 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>{label}</span>
+                      <ChevronRight
+                        size={15}
+                        className={active ? 'text-brand-700' : 'text-stone-400'}
+                      />
+                    </Link>
+                  );
+                })}
+              </nav>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

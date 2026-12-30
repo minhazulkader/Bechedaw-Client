@@ -3,11 +3,13 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Check, Download, MapPin, PackageCheck, RotateCcw } from 'lucide-react';
+import { Check, Download, MapPin, PackageCheck, Phone, RotateCcw } from 'lucide-react';
 import Shell, { userLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
+import { openOrderInvoice } from '@/lib/invoice';
 import { useToast } from '@/components/toast';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
+import { StaggerGroup, StaggerItem } from '@/components/motion';
 import { broadcastLocalSync, useRealtimeSync } from '@/lib/realtime';
 
 type O = {
@@ -18,8 +20,10 @@ type O = {
   refundRequested?: boolean;
   createdAt: string;
   shippingAddress?: string;
-  listing?: { title?: string; images?: string[] };
-  seller?: { name?: string; businessName?: string };
+  phone?: string;
+  listing?: { title?: string; price?: number; images?: string[] };
+  buyer?: { name?: string; email?: string };
+  seller?: { name?: string; businessName?: string; email?: string };
 };
 
 const STEPS = ['pending', 'confirmed', 'shipped', 'delivered'];
@@ -194,16 +198,8 @@ function Inner() {
   }
 
   function invoice(o: O) {
-    const esc = (v: unknown) =>
-      String(v ?? '').replace(/[<>&"']/g, (c) =>
-        ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c] || c)
-      );
-    const w = window.open('', '_blank', 'noopener,noreferrer');
-    if (!w) return;
-    w.document.write(
-      `<!doctype html><html><head><title>Bechedaw Invoice</title><style>body{font-family:Arial;padding:40px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ddd;padding:8px}</style></head><body><h1>Bechedaw.com</h1><h2>Invoice / Receipt</h2><table><tr><td>Order ID</td><td>${esc(o._id)}</td></tr><tr><td>Item</td><td>${esc(o.listing?.title)}</td></tr><tr><td>Seller</td><td>${esc(o.seller?.businessName || o.seller?.name)}</td></tr><tr><td>Amount</td><td>৳${esc(o.amount)}</td></tr><tr><td>Order Status</td><td>${esc(o.orderStatus)}</td></tr><tr><td>Payment Status</td><td>${esc(o.paymentStatus)}</td></tr><tr><td>Shipping</td><td>${esc(o.shippingAddress)}</td></tr><tr><td>Date</td><td>${esc(o.createdAt)}</td></tr></table><p>Generated from your Bechedaw order data.</p><script>window.print()<\/script></body></html>`
-    );
-    w.document.close();
+    const ok = openOrderInvoice(o);
+    if (!ok) toast('Please allow pop-ups to open and print your invoice.', false);
   }
 
   return (
@@ -246,17 +242,17 @@ function Inner() {
       ) : !orders.length ? (
         <Empty msg="No orders yet. Browse listings to place your first order." />
       ) : (
-        <div className="space-y-4">
+        <StaggerGroup className="space-y-4">
           {orders.map((o) => (
-            <div key={o._id}>
-              <div className="card p-5 transition-colors hover:border-brand-200">
+            <StaggerItem key={o._id}>
+              <div className="card p-5 transition-all duration-200 hover:border-brand-200 hover:shadow-md">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex min-w-0 items-start gap-3.5">
                     {o.listing?.images?.[0] && (
                       <img
                         src={o.listing.images[0]}
                         alt={o.listing.title || 'Order item'}
-                        className="h-14 w-16 shrink-0 rounded-xl bg-stone-100 object-cover"
+                        className="h-16 w-20 shrink-0 rounded-xl border border-stone-200 bg-white object-contain p-1"
                       />
                     )}
                     <div className="min-w-0">
@@ -281,10 +277,18 @@ function Inner() {
 
                 <OrderTimeline status={o.orderStatus} />
 
-                <p className="mt-3 flex items-center gap-1.5 text-sm text-stone-500">
-                  <MapPin size={14} className="shrink-0 text-stone-400" />
-                  <span className="truncate">Ship to: {o.shippingAddress || '—'}</span>
-                </p>
+                <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-stone-500">
+                  <p className="flex min-w-0 items-center gap-1.5">
+                    <MapPin size={14} className="shrink-0 text-stone-400" />
+                    <span className="truncate">Ship to: {o.shippingAddress || '—'}</span>
+                  </p>
+                  {o.phone && (
+                    <p className="flex items-center gap-1.5 text-xs text-stone-500">
+                      <Phone size={13} className="shrink-0 text-stone-400" />
+                      <span>{o.phone}</span>
+                    </p>
+                  )}
+                </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Link href={`/dashboard/user/orders/${o._id}`} className="btn-outline btn-sm">
@@ -307,7 +311,7 @@ function Inner() {
                     </button>
                   )}
                   <button className="btn-ghost btn-sm" onClick={() => invoice(o)}>
-                    <Download size={14} /> Invoice (PDF)
+                    <Download size={14} /> Invoice / Print
                   </button>
                 </div>
 
@@ -356,9 +360,9 @@ function Inner() {
                   </div>
                 )}
               </div>
-            </div>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGroup>
       )}
     </Shell>
   );
