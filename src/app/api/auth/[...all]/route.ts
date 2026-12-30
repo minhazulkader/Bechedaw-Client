@@ -1,10 +1,15 @@
-import { auth, authDb } from '@/lib/auth';
+import { getAuthContext } from '@/lib/auth';
 import { toNextJsHandler } from 'better-auth/next-js';
 import { ObjectId } from 'mongodb';
 import { NextRequest, NextResponse } from 'next/server';
 
-const handler = toNextJsHandler(auth.handler);
-export const GET = handler.GET;
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  const { auth } = await getAuthContext();
+  return toNextJsHandler(auth.handler).GET(req);
+}
 
 export async function POST(req: NextRequest) {
   let requestedSeller = false;
@@ -20,7 +25,8 @@ export async function POST(req: NextRequest) {
       if (typeof body?.address === 'string') address = body.address.trim().slice(0, 300);
     } catch {}
   }
-  const res = await handler.POST(req);
+  const { auth, db: authDb } = await getAuthContext();
+  const res = await toNextJsHandler(auth.handler).POST(req);
   if (requestedSeller && res.ok) {
     try {
       const data = await res.clone().json();

@@ -1,4 +1,6 @@
-import {NextRequest,NextResponse} from 'next/server';import {auth} from '@/lib/auth';
+import {NextRequest,NextResponse} from 'next/server';import {getAuth} from '@/lib/auth';
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
 export async function POST(req:NextRequest){
   try{
     const body=await req.json().catch(()=>({}));const history=Array.isArray(body.history)?body.history.slice(-6):[];const rawMsg=body.message||[...(Array.isArray(body.messages)?body.messages:[])].reverse().find((m:any)=>m.role==='user')?.content||'';const message=String(rawMsg).trim().slice(0,500);
@@ -11,7 +13,7 @@ export async function POST(req:NextRequest){
     const key=process.env.GEMINI_API_KEY;
     if(!key)return NextResponse.json({reply:listings.length?`I found ${listings.length} real listing(s). Open them below — prices and availability are from the live catalogue.`:'No matching approved listings found right now. Try browsing categories.',listings:listings.slice(0,6)});
     // Verify session if present (assistant works for guests with public data only)
-    try{await auth.api.getSession({headers:req.headers})}catch{}
+    try{const auth=await getAuth();await auth.api.getSession({headers:req.headers})}catch{}
     const prompt=`You are the Bechedaw Assistant for a Bangladeshi buy/sell marketplace. Answer helpfully about buying, selling, payments (Stripe checkout), and reviews. ONLY recommend products from this verified list — never invent products, prices or availability. If nothing matches, say so and suggest categories.\nVERIFIED LISTINGS:\n${JSON.stringify(listings)}\nConversation:\n${[...history.map((h:never)=>JSON.stringify(h)),JSON.stringify(message)].join('\n')}`;
     const model=process.env.GEMINI_MODEL||'gemini-3.8-flash';
     const fallback=()=>NextResponse.json({reply:listings.length?`I found ${listings.length} real listing(s). Open them below — prices and availability are from the live catalogue.`:'No matching approved listings found right now. Try browsing categories.',listings:listings.slice(0,6)});
