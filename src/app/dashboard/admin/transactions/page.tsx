@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Shell, { adminLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtBDT } from '@/lib/api';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type TxItem = {
   _id: string;
@@ -22,12 +23,35 @@ export default function Tx() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
-    apiFetch('/payments/admin/all')
-      .then((j) => setItems(Array.isArray(j.data) ? j.data : []))
-      .catch((e) => setErr((e as Error).message || 'Could not load transactions.'))
-      .finally(() => setLoading(false));
+  const hasLoadedRef = useRef(false);
+  const reqIdRef = useRef(0);
+
+  const load = useCallback(async (silent = false) => {
+    const reqId = ++reqIdRef.current;
+    if (!hasLoadedRef.current && !silent) setLoading(true);
+    try {
+      const j = await apiFetch('/payments/admin/all');
+      if (reqId !== reqIdRef.current) return;
+      setItems(Array.isArray(j.data) ? j.data : []);
+      hasLoadedRef.current = true;
+      setErr('');
+    } catch (e) {
+      if (reqId !== reqIdRef.current) return;
+      if (!silent || !hasLoadedRef.current) {
+        setErr((e as Error).message || 'Could not load transactions.');
+      }
+    } finally {
+      if (reqId === reqIdRef.current) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useRealtimeSync(['payment:updated', 'order:updated'], () => {
+    void load(true);
+  });
 
   const rev = items.filter((p) => p.status === 'paid').reduce((a, p) => a + p.amount, 0);
 

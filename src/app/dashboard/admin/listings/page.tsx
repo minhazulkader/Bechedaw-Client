@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { CheckCircle2, Search, Star, Trash2, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Loader2, Search, Star, Trash2, XCircle } from 'lucide-react';
 import Shell, { adminLinks } from '@/components/DashboardShell';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { apiFetch, fmtBDT } from '@/lib/api';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
 import { useToast } from '@/components/toast';
-import { StaggerGroup, StaggerItem } from '@/components/motion';
+import { broadcastLocalSync, useRealtimeSync } from '@/lib/realtime';
 
 type AdminListing = {
   _id: string;
@@ -27,14 +27,26 @@ export default function AdminListings() {
   const [status, setStatus] = useState('');
   const [sort, setSort] = useState('newest');
   const [q, setQ] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [err, setErr] = useState('');
+  const [pendingIds, setPendingIds] = useState<Record<string, boolean>>({});
   const [removeTarget, setRemoveTarget] = useState<AdminListing | null>(null);
   const [removing, setRemoving] = useState(false);
 
-  async function load(s = status, search = q, srt = sort) {
-    setLoading(true);
-    setErr('');
+  const hasLoadedRef = useRef(false);
+  const reqIdRef = useRef(0);
+  const filtersRef = useRef({ status: '', q: '', sort: 'newest' });
+  filtersRef.current = { status, q, sort };
+
+  const load = useCallback(async (s = filtersRef.current.status, search = filtersRef.current.q, srt = filtersRef.current.sort, silent = false) => {
+    const reqId = ++reqIdRef.current;
+    if (!hasLoadedRef.current && !silent) {
+      setInitialLoading(true);
+    } else {
+      setRefreshing(true);
+    }
+    if (!silent) setErr('');
     try {
       const p = new URLSearchParams();
       if (s) p.set('status', s);
@@ -44,37 +56,91 @@ export default function AdminListings() {
         typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('seller') : null;
       if (sellerId) p.set('seller', sellerId);
       const j = await apiFetch(`/listings/admin/all?${p}`);
+      // Ignore stale responses that resolved out of order.
+      if (reqId !== reqIdRef.current) return;
       setItems(Array.isArray(j.data) ? j.data : []);
+      hasLoadedRef.current = true;
+      setErr('');
     } catch (e) {
-      setErr((e as Error).message || 'Could not load listings.');
+      if (reqId !== reqIdRef.current) return;
+      if (!silent || !hasLoadedRef.current) {
+        setErr((e as Error).message || 'Could not load listings.');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) {
+        setInitialLoading(false);
+        setRefreshing(false);
+      }
     }
-  }
-
-  useEffect(() => {
-    void load();
   }, []);
 
-  async function act(id: string, body: object) {
+  useEffect(() => {
+    void load('', '', 'newest');
+  }, [load]);
+
+  // Live updates from Seller create/edit/remove, stock changes, or other Admin tabs.
+  useRealtimeSync(['listing:updated'], () => {
+    const { status: s, q: search, sort: srt } = filtersRef.current;
+    void load(s, search, srt, true);
+  });
+
+  async function act(id: string, body: { status?: string; featured?: boolean }) {
+    if (pendingIds[id]) return false;
+    setPendingIds((prev) => ({ ...prev, [id]: true }));
     try {
-      await apiFetch(`/listings/${id}/admin`, {
+      const res = await apiFetch(`/listings/${id}/admin`, {
         method: 'PATCH',
         body: JSON.stringify(body),
       });
-      toast('Listing updated');
-      void load();
+      const updated = res.data as AdminListing | undefined;
+      // Bump request counter so any older in-flight GET cannot revert this confirmed row update.
+      reqIdRef.current += 1;
+      if (updated) {
+        const activeStatus = filtersRef.current.status;
+        setItems((prev) => {
+          if (activeStatus && updated.status !== activeStatus) {
+            return prev.filter((item) => item._id !== id);
+          }
+          return prev.map((item) => (item._id === id ? { ...item, ...updated } : item));
+        });
+      } else {
+        void load(filtersRef.current.status, filtersRef.current.q, filtersRef.current.sort, true);
+      }
+      broadcastLocalSync('listing:updated', {
+        entityId: id,
+        status: updated?.status ?? body.status,
+        featured: updated?.featured ?? body.featured,
+        action: 'moderated',
+      });
+      toast(
+        body.status === 'approved'
+          ? 'Listing approved'
+          : body.status === 'rejected'
+            ? 'Listing rejected'
+            : body.status === 'removed'
+              ? 'Listing removed'
+              : 'Listing updated'
+      );
+      return true;
     } catch (e) {
       toast((e as Error).message, false);
+      // Do not mutate local state on failure; existing accurate UI state remains intact.
+      return false;
+    } finally {
+      setPendingIds((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
     }
   }
 
   async function confirmRemove() {
-    if (!removeTarget) return;
+    if (!removeTarget || removing) return;
     setRemoving(true);
     try {
-      await act(removeTarget._id, { status: 'removed' });
-      setRemoveTarget(null);
+      const ok = await act(removeTarget._id, { status: 'removed' });
+      if (ok) setRemoveTarget(null);
     } finally {
       setRemoving(false);
     }
@@ -87,7 +153,7 @@ export default function AdminListings() {
       links={adminLinks}
       guard={(m) => m.role === 'admin'}
     >
-      <div className="mb-5 flex flex-wrap gap-2">
+      <div className="mb-5 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 sm:max-w-xs">
           <Search
             size={16}
@@ -98,8 +164,9 @@ export default function AdminListings() {
             placeholder="Search title…"
             value={q}
             onChange={(e) => {
-              setQ(e.target.value);
-              void load(status, e.target.value, sort);
+              const val = e.target.value;
+              setQ(val);
+              void load(status, val, sort);
             }}
           />
         </div>
@@ -108,8 +175,9 @@ export default function AdminListings() {
           className="input sm:!w-44"
           value={status}
           onChange={(e) => {
-            setStatus(e.target.value);
-            void load(e.target.value, q, sort);
+            const val = e.target.value;
+            setStatus(val);
+            void load(val, q, sort);
           }}
         >
           <option value="">All statuses</option>
@@ -122,8 +190,9 @@ export default function AdminListings() {
           aria-label="Sort listings"
           value={sort}
           onChange={(e) => {
-            setSort(e.target.value);
-            void load(status, q, e.target.value);
+            const val = e.target.value;
+            setSort(val);
+            void load(status, q, val);
           }}
         >
           <option value="newest">Newest first</option>
@@ -132,6 +201,11 @@ export default function AdminListings() {
           <option value="price-desc">Price: High to Low</option>
           <option value="popular">Most viewed</option>
         </select>
+        {refreshing && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500" aria-live="polite">
+            <Loader2 size={13} className="animate-spin text-brand-700" /> Syncing…
+          </span>
+        )}
       </div>
 
       {err && (
@@ -140,17 +214,23 @@ export default function AdminListings() {
         </div>
       )}
 
-      {loading ? (
+      {initialLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="card h-20 animate-pulse bg-stone-100" />
           ))}
         </div>
       ) : items.length ? (
-        <StaggerGroup className="space-y-3">
-          {items.map((l) => (
-            <StaggerItem key={l._id}>
-              <div className="card flex flex-wrap items-center justify-between gap-3 p-4 transition hover:border-brand-200">
+        <div className="space-y-3">
+          {items.map((l) => {
+            const rowBusy = Boolean(pendingIds[l._id]);
+            return (
+              <div
+                key={l._id}
+                className={`card flex flex-wrap items-center justify-between gap-3 p-4 transition-colors hover:border-brand-200 ${
+                  rowBusy ? 'opacity-75' : ''
+                }`}
+              >
                 <div className="min-w-[200px] flex-1">
                   <p className="font-semibold text-slate-900">{l.title}</p>
                   <p className="mt-0.5 text-xs text-stone-500">
@@ -167,34 +247,38 @@ export default function AdminListings() {
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button
-                    className="btn-outline btn-sm"
+                    disabled={rowBusy || l.status === 'approved'}
+                    className="btn-outline btn-sm disabled:opacity-50"
                     onClick={() => void act(l._id, { status: 'approved' })}
                   >
-                    <CheckCircle2 size={13} /> Approve
+                    {rowBusy ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />} Approve
                   </button>
                   <button
-                    className="btn-ghost btn-sm"
+                    disabled={rowBusy || l.status === 'rejected'}
+                    className="btn-ghost btn-sm disabled:opacity-50"
                     onClick={() => void act(l._id, { status: 'rejected' })}
                   >
                     <XCircle size={13} /> Reject
                   </button>
                   <button
-                    className="btn-ghost btn-sm"
+                    disabled={rowBusy}
+                    className="btn-ghost btn-sm disabled:opacity-50"
                     onClick={() => void act(l._id, { featured: !l.featured })}
                   >
                     <Star size={13} /> {l.featured ? 'Unfeature' : 'Feature'}
                   </button>
                   <button
-                    className="btn-ghost btn-sm !text-red-600 hover:!bg-red-50"
+                    disabled={rowBusy}
+                    className="btn-ghost btn-sm !text-red-600 hover:!bg-red-50 disabled:opacity-50"
                     onClick={() => setRemoveTarget(l)}
                   >
                     <Trash2 size={13} /> Remove
                   </button>
                 </div>
               </div>
-            </StaggerItem>
-          ))}
-        </StaggerGroup>
+            );
+          })}
+        </div>
       ) : (
         <Empty msg="No listings match your filters." />
       )}

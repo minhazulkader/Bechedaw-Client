@@ -1,12 +1,13 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { SlidersHorizontal, X, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { apiFetch, fmtBDT } from '@/lib/api';
 import { ListingCard, SkeletonGrid, Empty, ErrorBox, type Listing } from '@/components/ui';
 import { EASE_OUT, StaggerGroup, StaggerItem } from '@/components/motion';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type Cat = { _id: string; name: string; icon?: string };
 type Page = {
@@ -61,32 +62,50 @@ function Browse() {
     setFiltersOpen(false);
   }
 
-  useEffect(() => {
+  const hasLoadedRef = useRef(false);
+  const reqIdRef = useRef(0);
+  const queryRef = useRef(queryString);
+  queryRef.current = queryString;
+
+  const loadCats = useCallback(() => {
     apiFetch('/categories', {}, false)
       .then((j) => setCats(Array.isArray(j.data) ? j.data : []))
       .catch(() => {});
   }, []);
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setErr('');
-    apiFetch(`/listings?${queryString}`, {}, false)
-      .then((j: Page) => {
-        if (!active) return;
-        setItems(Array.isArray(j.data) ? j.data : []);
-        setPage(j);
-      })
-      .catch((e) => {
-        if (active) setErr((e as Error).message || 'Could not load listings.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [queryString]);
+    loadCats();
+  }, [loadCats]);
+
+  const loadListings = useCallback(async (qs = queryRef.current, silent = false) => {
+    const reqId = ++reqIdRef.current;
+    if (!hasLoadedRef.current && !silent) setLoading(true);
+    if (!silent) setErr('');
+    try {
+      const j: Page = await apiFetch(`/listings?${qs}`, {}, false);
+      if (reqId !== reqIdRef.current) return;
+      setItems(Array.isArray(j.data) ? j.data : []);
+      setPage(j);
+      hasLoadedRef.current = true;
+      setErr('');
+    } catch (e) {
+      if (reqId !== reqIdRef.current) return;
+      if (!silent || !hasLoadedRef.current) {
+        setErr((e as Error).message || 'Could not load listings.');
+      }
+    } finally {
+      if (reqId === reqIdRef.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadListings(queryString);
+  }, [queryString, loadListings]);
+
+  useRealtimeSync(['listing:public', 'category:updated'], (ev) => {
+    if (ev.type === 'category:updated') loadCats();
+    void loadListings(queryRef.current, true);
+  });
 
   const catName = (id: string) => cats.find((c) => c._id === id)?.name || 'Category';
 

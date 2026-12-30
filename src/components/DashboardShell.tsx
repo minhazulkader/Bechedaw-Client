@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, type Me } from '@/lib/api';
 import { useSession } from '@/lib/auth-client';
+import { useRealtimeSync } from '@/lib/realtime';
 import { ErrorBox } from '@/components/ui';
 import { EASE_OUT } from '@/components/motion';
 import ProfileAvatar, { PROFILE_UPDATED_EVENT } from '@/components/ProfileAvatar';
@@ -112,6 +113,16 @@ export function useMe(): { me: Me | null; loading: boolean; error: string } {
     window.addEventListener(PROFILE_UPDATED_EVENT, onProfileUpdated);
     return () => window.removeEventListener(PROFILE_UPDATED_EVENT, onProfileUpdated);
   }, []);
+
+  // Silently refresh role, sellerStatus, ban state, or profile updates when backend emits an event.
+  useRealtimeSync(['user:updated', 'sellerApplication:updated'], () => {
+    if (!sessionUserId) return;
+    apiFetch('/users/me')
+      .then((j) => {
+        if (j?.data) setMe(j.data);
+      })
+      .catch(() => {});
+  });
 
   return { me, loading, error };
 }

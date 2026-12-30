@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Shell, { adminLinks } from '@/components/DashboardShell';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { apiFetch } from '@/lib/api';
 import { Empty } from '@/components/ui';
 import { useToast } from '@/components/toast';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type Category = {
   _id: string;
@@ -24,16 +25,20 @@ export default function AdminCats() {
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const j = await apiFetch('/categories', {}, false);
       setItems(j.data);
     } catch {}
-  }
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
+
+  useRealtimeSync(['category:updated'], () => {
+    void load();
+  });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

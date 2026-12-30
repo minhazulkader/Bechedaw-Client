@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import Shell, { adminLinks } from '@/components/DashboardShell';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { apiFetch, fmtDate } from '@/lib/api';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
 import { useToast } from '@/components/toast';
-import { StaggerGroup, StaggerItem } from '@/components/motion';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type AdminUser = {
   _id: string;
@@ -28,47 +28,69 @@ export default function AdminUsers() {
   const [banTarget, setBanTarget] = useState<AdminUser | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function load(s = '') {
-    setLoading(true);
-    setErr('');
+  const hasLoadedRef = useRef(false);
+  const reqIdRef = useRef(0);
+  const qRef = useRef(q);
+  qRef.current = q;
+
+  const load = useCallback(async (s = qRef.current, silent = false) => {
+    const reqId = ++reqIdRef.current;
+    if (!hasLoadedRef.current && !silent) setLoading(true);
+    if (!silent) setErr('');
     try {
       const j = await apiFetch(`/users?search=${encodeURIComponent(s)}`);
+      if (reqId !== reqIdRef.current) return;
       setItems(Array.isArray(j.data) ? j.data : []);
+      hasLoadedRef.current = true;
+      setErr('');
     } catch (e) {
-      setErr((e as Error).message || 'Could not load users.');
+      if (reqId !== reqIdRef.current) return;
+      if (!silent || !hasLoadedRef.current) {
+        setErr((e as Error).message || 'Could not load users.');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    void load();
-  }, []);
+    void load('');
+  }, [load]);
+
+  useRealtimeSync(['user:updated', 'sellerApplication:updated'], () => {
+    void load(qRef.current, true);
+  });
 
   async function act(id: string, path: string, body: object) {
     try {
-      await apiFetch(`/users/${id}/${path}`, {
+      const res = await apiFetch(`/users/${id}/${path}`, {
         method: 'PATCH',
         body: JSON.stringify(body),
       });
+      reqIdRef.current += 1;
+      if (res?.data) {
+        setItems((prev) => prev.map((u) => (u._id === id ? { ...u, ...res.data } : u)));
+      }
       toast('Updated');
-      void load(q);
     } catch (e) {
       toast((e as Error).message, false);
     }
   }
 
   async function confirmBanToggle() {
-    if (!banTarget) return;
+    if (!banTarget || busy) return;
     setBusy(true);
     try {
-      await apiFetch(`/users/${banTarget._id}/ban`, {
+      const res = await apiFetch(`/users/${banTarget._id}/ban`, {
         method: 'PATCH',
         body: JSON.stringify({ banned: !banTarget.banned }),
       });
+      reqIdRef.current += 1;
+      if (res?.data) {
+        setItems((prev) => prev.map((u) => (u._id === banTarget._id ? { ...u, ...res.data } : u)));
+      }
       toast(banTarget.banned ? 'User unbanned' : 'User banned');
       setBanTarget(null);
-      void load(q);
     } catch (e) {
       toast((e as Error).message, false);
     } finally {
@@ -112,10 +134,9 @@ export default function AdminUsers() {
           ))}
         </div>
       ) : items.length ? (
-        <StaggerGroup className="space-y-3">
+        <div className="space-y-3">
           {items.map((u) => (
-            <StaggerItem key={u._id}>
-              <div className="card flex flex-col gap-3 p-4 transition hover:border-brand-200 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div key={u._id} className="card flex flex-col gap-3 p-4 transition-colors hover:border-brand-200 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-slate-900">{u.name}</p>
                   <p className="truncate text-xs text-stone-500">{u.email}</p>
@@ -153,9 +174,8 @@ export default function AdminUsers() {
                   </select>
                 </div>
               </div>
-            </StaggerItem>
           ))}
-        </StaggerGroup>
+        </div>
       ) : (
         <Empty msg="No matching users found." />
       )}

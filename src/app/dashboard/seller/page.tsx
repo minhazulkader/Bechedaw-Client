@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -17,6 +17,7 @@ import Shell, { sellerLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
 import { AnimatedNumber, StaggerGroup, StaggerItem } from '@/components/motion';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type S = {
   byStatus: { _id: string; count: number }[];
@@ -69,11 +70,20 @@ export default function SellerHome() {
   const [s, setS] = useState<S | null>(null);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
+  const load = useCallback(() => {
     apiFetch('/dashboard/seller')
-      .then((j) => setS(j.data))
+      .then((j) => {
+        setS(j.data);
+        setErr('');
+      })
       .catch((e) => setErr((e as Error).message || 'Could not load seller stats.'));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useRealtimeSync(['listing:updated', 'order:updated', 'payment:updated'], load);
 
   const cnt = (k: string) => s?.byStatus.find((x) => x._id === k)?.count || 0;
   const maxRev = Math.max(1, ...(s?.monthly.map((m) => m.revenue) || [1]));

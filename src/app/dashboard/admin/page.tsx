@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Clock,
   Package,
@@ -13,6 +13,7 @@ import Shell, { adminLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtBDT } from '@/lib/api';
 import { ErrorBox } from '@/components/ui';
 import { AnimatedNumber, StaggerGroup, StaggerItem } from '@/components/motion';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type S = {
   totalUsers: number;
@@ -101,11 +102,23 @@ export default function AdminHome() {
   const [s, setS] = useState<S | null>(null);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
+  const load = useCallback(() => {
     apiFetch('/dashboard/admin')
-      .then((j) => setS(j.data))
+      .then((j) => {
+        setS(j.data);
+        setErr('');
+      })
       .catch((e) => setErr((e as Error).message || 'Could not load admin analytics.'));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useRealtimeSync(
+    ['listing:updated', 'order:updated', 'payment:updated', 'sellerApplication:updated', 'user:updated'],
+    load
+  );
 
   return (
     <Shell

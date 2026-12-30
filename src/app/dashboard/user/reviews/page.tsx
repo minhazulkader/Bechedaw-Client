@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Shell, { userLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtDate } from '@/lib/api';
 import { Empty, ErrorBox, Stars } from '@/components/ui';
 import { StaggerGroup, StaggerItem } from '@/components/motion';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type ReviewItem = {
   _id: string;
@@ -19,12 +20,21 @@ export default function MyReviews() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
+  const load = useCallback(() => {
     apiFetch('/reviews/mine')
-      .then((j) => setItems(Array.isArray(j.data) ? j.data : []))
+      .then((j) => {
+        setItems(Array.isArray(j.data) ? j.data : []);
+        setErr('');
+      })
       .catch((e) => setErr((e as Error).message || 'Could not load reviews.'))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useRealtimeSync(['review:updated'], load);
 
   return (
     <Shell

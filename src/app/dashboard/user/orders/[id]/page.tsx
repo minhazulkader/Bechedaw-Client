@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Check, PackageCheck, RotateCcw } from 'lucide-react';
@@ -8,6 +8,7 @@ import Shell, { userLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
 import { useToast } from '@/components/toast';
 import { Badge, ErrorBox } from '@/components/ui';
+import { useRealtimeSync } from '@/lib/realtime';
 
 const STEPS = ['pending', 'confirmed', 'shipped', 'delivered'];
 
@@ -19,18 +20,25 @@ export default function OrderDetail() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const j = await apiFetch(`/orders/${id}`);
       setO(j.data);
+      setErr('');
     } catch (e) {
       setErr((e as Error).message || 'Could not load order.');
     }
-  }
+  }, [id]);
 
   useEffect(() => {
     void load();
-  }, [id]);
+  }, [load]);
+
+  useRealtimeSync(['order:updated', 'payment:updated'], (ev) => {
+    if (!ev.entityId || ev.entityId === id || ev.type === 'payment:updated') {
+      void load();
+    }
+  });
 
   async function act(body: object) {
     try {

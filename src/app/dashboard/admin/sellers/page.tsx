@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import Shell, { adminLinks } from '@/components/DashboardShell';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { apiFetch, fmtDate } from '@/lib/api';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
 import { useToast } from '@/components/toast';
-import { StaggerGroup, StaggerItem } from '@/components/motion';
+import { broadcastLocalSync, useRealtimeSync } from '@/lib/realtime';
 
 type SellerApplication = {
   _id: string;
@@ -36,46 +36,79 @@ export default function AdminSellers() {
   const [users, setUsers] = useState<SellerUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
+  const [pendingIds, setPendingIds] = useState<Record<string, boolean>>({});
   const [rejectTarget, setRejectTarget] = useState<SellerApplication | null>(null);
   const [banTarget, setBanTarget] = useState<SellerUser | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function load(f = filter) {
-    setLoading(true);
-    setErr('');
+  const hasLoadedRef = useRef(false);
+  const reqIdRef = useRef(0);
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
+
+  const load = useCallback(async (f = filterRef.current, silent = false) => {
+    const reqId = ++reqIdRef.current;
+    if (!hasLoadedRef.current && !silent) setLoading(true);
+    if (!silent) setErr('');
     try {
       const j = await apiFetch(`/seller-applications${f ? `?status=${f}` : ''}`);
+      if (reqId !== reqIdRef.current) return;
       setApps(Array.isArray(j.data) ? j.data : []);
+      hasLoadedRef.current = true;
+      setErr('');
     } catch (e) {
-      setErr((e as Error).message || 'Could not load seller applications.');
+      if (reqId !== reqIdRef.current) return;
+      if (!silent || !hasLoadedRef.current) {
+        setErr((e as Error).message || 'Could not load seller applications.');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
-  }
+  }, []);
 
-  async function loadSellers() {
+  const loadSellers = useCallback(async () => {
     try {
       const j = await apiFetch('/users?role=seller');
       setUsers(Array.isArray(j.data) ? j.data : []);
     } catch {}
-  }
+  }, []);
 
   useEffect(() => {
     void load('');
     void loadSellers();
-  }, []);
+  }, [load, loadSellers]);
+
+  useRealtimeSync(['sellerApplication:updated', 'user:updated'], () => {
+    void load(filterRef.current, true);
+    void loadSellers();
+  });
 
   async function decide(id: string, status: string) {
+    if (pendingIds[id]) return;
+    setPendingIds((prev) => ({ ...prev, [id]: true }));
     try {
       await apiFetch(`/seller-applications/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
+      reqIdRef.current += 1;
+      setApps((prev) => {
+        if (filterRef.current && filterRef.current !== status) {
+          return prev.filter((a) => a._id !== id);
+        }
+        return prev.map((a) => (a._id === id ? { ...a, status } : a));
+      });
+      broadcastLocalSync('sellerApplication:updated', { entityId: id, status });
       toast(`Application ${status}`);
-      void load(filter);
       void loadSellers();
     } catch (e) {
       toast((e as Error).message, false);
+    } finally {
+      setPendingIds((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
     }
   }
 
@@ -150,47 +183,47 @@ export default function AdminSellers() {
           ))}
         </div>
       ) : apps.length ? (
-        <StaggerGroup className="space-y-3">
+        <div className="space-y-3">
           {apps.map((a) => (
-            <StaggerItem key={a._id}>
-              <div className="card p-5 transition hover:border-brand-200">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-slate-900">
-                      {a.businessName}{' '}
-                      <span className="text-sm font-normal text-stone-400">
-                        by {a.user?.name} ({a.user?.email})
-                      </span>
-                    </p>
-                    {a.businessDescription && (
-                      <p className="mt-1 text-sm text-stone-600">{a.businessDescription}</p>
-                    )}
-                    <p className="mt-1.5 text-xs text-stone-400">
-                      {a.phone} • {a.address} • {fmtDate(a.createdAt)}
-                    </p>
-                  </div>
-                  <Badge>{a.status}</Badge>
+            <div key={a._id} className="card p-5 transition-colors hover:border-brand-200">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-slate-900">
+                    {a.businessName}{' '}
+                    <span className="text-sm font-normal text-stone-400">
+                      by {a.user?.name} ({a.user?.email})
+                    </span>
+                  </p>
+                  {a.businessDescription && (
+                    <p className="mt-1 text-sm text-stone-600">{a.businessDescription}</p>
+                  )}
+                  <p className="mt-1.5 text-xs text-stone-400">
+                    {a.phone} • {a.address} • {fmtDate(a.createdAt)}
+                  </p>
                 </div>
-                {a.status === 'pending' && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button
-                      className="btn-primary btn-sm"
-                      onClick={() => void decide(a._id, 'approved')}
-                    >
-                      <CheckCircle2 size={14} /> Approve
-                    </button>
-                    <button
-                      className="btn-ghost btn-sm !text-red-600 hover:!bg-red-50"
-                      onClick={() => setRejectTarget(a)}
-                    >
-                      <XCircle size={14} /> Reject
-                    </button>
-                  </div>
-                )}
+                <Badge>{a.status}</Badge>
               </div>
-            </StaggerItem>
+              {a.status === 'pending' && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    disabled={Boolean(pendingIds[a._id])}
+                    className="btn-primary btn-sm disabled:opacity-50"
+                    onClick={() => void decide(a._id, 'approved')}
+                  >
+                    <CheckCircle2 size={14} /> Approve
+                  </button>
+                  <button
+                    disabled={Boolean(pendingIds[a._id])}
+                    className="btn-ghost btn-sm !text-red-600 hover:!bg-red-50 disabled:opacity-50"
+                    onClick={() => setRejectTarget(a)}
+                  >
+                    <XCircle size={14} /> Reject
+                  </button>
+                </div>
+              )}
+            </div>
           ))}
-        </StaggerGroup>
+        </div>
       ) : (
         <Empty msg="No seller applications match this filter." />
       )}

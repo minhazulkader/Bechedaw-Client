@@ -11,6 +11,7 @@ import { useSession } from '@/lib/auth-client';
 import { useToast } from '@/components/toast';
 import { ErrorBox, Badge, Stars } from '@/components/ui';
 import { EASE_OUT, FadeIn } from '@/components/motion';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type L = {
   _id: string;
@@ -135,6 +136,29 @@ export default function Detail() {
       active = false;
     };
   }, [err, currentUserId, param]);
+
+  // Live sync stock/status/price/reviews when Seller/Admin edits or another Buyer purchases.
+  useRealtimeSync(['listing:public', 'review:public'], (ev) => {
+    const idStr = l?._id;
+    if (!idStr) return;
+    if (
+      ev.type === 'listing:public' &&
+      (!ev.entityId || ev.entityId === idStr || (ev.slug && ev.slug === l?.slug))
+    ) {
+      apiFetch(`/listings/${encodeURIComponent(idStr)}?refresh=1`, {}, Boolean(currentUserId))
+        .then((j) => {
+          if (j?.data) setL(j.data as L);
+        })
+        .catch(() => {});
+    }
+    if (ev.type === 'review:public' && (!ev.listingId || ev.listingId === idStr)) {
+      apiFetch(`/reviews/listing/${idStr}`, {}, false)
+        .then((rj) => {
+          if (Array.isArray(rj?.data)) setReviews(rj.data);
+        })
+        .catch(() => {});
+    }
+  });
 
   async function buy() {
     if (!session) {

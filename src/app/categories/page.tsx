@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import { ErrorBox, Empty } from '@/components/ui';
 import { StaggerGroup, StaggerItem } from '@/components/motion';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type C = { _id: string; name: string; icon?: string; description?: string };
 
@@ -13,12 +14,21 @@ export default function Categories() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
+  const load = useCallback(() => {
     apiFetch('/categories', {}, false)
-      .then((j) => setCats(Array.isArray(j.data) ? j.data : []))
+      .then((j) => {
+        setCats(Array.isArray(j.data) ? j.data : []);
+        setErr('');
+      })
       .catch((e) => setErr((e as Error).message || 'Could not load categories.'))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useRealtimeSync(['category:updated'], load);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">

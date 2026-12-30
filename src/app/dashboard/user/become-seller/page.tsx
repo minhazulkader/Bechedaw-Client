@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Clock } from 'lucide-react';
 import Shell, { userLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtDate } from '@/lib/api';
 import { useToast } from '@/components/toast';
 import { Badge, ErrorBox } from '@/components/ui';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type SellerApp = {
   status: string;
@@ -28,18 +29,22 @@ export default function BecomeSellerDash() {
     nidOrDocument: '',
   });
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const j = await apiFetch('/seller-applications/mine');
       setApp(j.data);
     } catch (e) {
       setErr((e as Error).message || '');
     }
-  }
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
+
+  useRealtimeSync(['sellerApplication:updated', 'user:updated'], () => {
+    void load();
+  });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Search, ShoppingBag, Menu, X, Bell } from 'lucide-react';
 import { useSession, signOut, clearTokenCache } from '@/lib/auth-client';
 import ProfileAvatar, { PROFILE_UPDATED_EVENT } from '@/components/ProfileAvatar';
 import { EASE_OUT } from '@/components/motion';
-import type { Me } from '@/lib/api';
+import { apiFetch, type Me } from '@/lib/api';
+import { resetRealtimeForAuthChange, useRealtimeSync } from '@/lib/realtime';
 
 export default function Navbar() {
   const { data: session, isPending } = useSession();
@@ -16,6 +17,7 @@ export default function Navbar() {
     | { _id?: string; id?: string; name?: string; image?: string; role?: string; sellerStatus?: string }
     | undefined;
   const [profilePatch, setProfilePatch] = useState<Partial<Me> | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const [q, setQ] = useState('');
@@ -39,6 +41,27 @@ export default function Navbar() {
   useEffect(() => {
     setProfilePatch(null);
   }, [user?.id, user?._id]);
+
+  const userId = user?.id || user?._id || null;
+  const loadUnread = useCallback(async () => {
+    if (!userId) {
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const j = await apiFetch('/notifications');
+      const list = Array.isArray(j.data) ? j.data : [];
+      setUnreadCount(list.filter((n: { read?: boolean }) => !n.read).length);
+    } catch {}
+  }, [userId]);
+
+  useEffect(() => {
+    void loadUnread();
+  }, [loadUnread]);
+
+  useRealtimeSync(['notification:created', 'notification:updated'], () => {
+    if (userId) void loadUnread();
+  });
 
   // Close menus whenever route changes.
   useEffect(() => {
@@ -104,6 +127,8 @@ export default function Navbar() {
     setMenu(false);
     setOpen(false);
     clearTokenCache();
+    setUnreadCount(0);
+    resetRealtimeForAuthChange();
     try {
       await signOut();
     } finally {
@@ -156,10 +181,20 @@ export default function Navbar() {
             <>
               <Link
                 href="/dashboard/notifications"
-                className="rounded-full p-2 transition-colors hover:bg-stone-100"
-                aria-label="Notifications"
+                className="relative rounded-full p-2 transition-colors hover:bg-stone-100"
+                aria-label={
+                  unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'
+                }
               >
                 <Bell size={19} />
+                {unreadCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+                  >
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </Link>
               <div ref={profileWrapRef} className="relative">
                 <button

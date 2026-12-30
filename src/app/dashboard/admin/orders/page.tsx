@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import Shell, { adminLinks } from '@/components/DashboardShell';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
 import { useToast } from '@/components/toast';
+import { broadcastLocalSync, useRealtimeSync } from '@/lib/realtime';
 
 export default function AdminOrders() {
   const toast = useToast();
@@ -21,9 +22,15 @@ export default function AdminOrders() {
   const [refundTarget, setRefundTarget] = useState<any | null>(null);
   const [refunding, setRefunding] = useState(false);
 
-  async function load(search = q, orderStatus = os, paymentStatus = ps, f = from, t = to) {
-    setLoading(true);
-    setErr('');
+  const hasLoadedRef = useRef(false);
+  const reqIdRef = useRef(0);
+  const filtersRef = useRef({ q: '', os: '', ps: '', from: '', to: '' });
+  filtersRef.current = { q, os, ps, from, to };
+
+  const load = useCallback(async (search = filtersRef.current.q, orderStatus = filtersRef.current.os, paymentStatus = filtersRef.current.ps, f = filtersRef.current.from, t = filtersRef.current.to, silent = false) => {
+    const reqId = ++reqIdRef.current;
+    if (!hasLoadedRef.current && !silent) setLoading(true);
+    if (!silent) setErr('');
     try {
       const p = new URLSearchParams();
       if (search) p.set('search', search);
@@ -32,32 +39,51 @@ export default function AdminOrders() {
       if (f) p.set('from', f);
       if (t) p.set('to', t);
       const j = await apiFetch(`/orders/admin/all?${p}`);
+      if (reqId !== reqIdRef.current) return;
       setItems(Array.isArray(j.data) ? j.data : []);
+      hasLoadedRef.current = true;
+      setErr('');
     } catch (e) {
-      setErr((e as Error).message || 'Could not load orders.');
+      if (reqId !== reqIdRef.current) return;
+      if (!silent || !hasLoadedRef.current) {
+        setErr((e as Error).message || 'Could not load orders.');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     const initQ =
       typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('search') || '' : '';
     if (initQ) setQ(initQ);
-    void load(initQ);
-  }, []);
+    void load(initQ, '', '', '', '');
+  }, [load]);
+
+  useRealtimeSync(['order:updated', 'payment:updated'], () => {
+    const f = filtersRef.current;
+    void load(f.q, f.os, f.ps, f.from, f.to, true);
+  });
 
   async function confirmRefund() {
-    if (!refundTarget) return;
+    if (!refundTarget || refunding) return;
     setRefunding(true);
     try {
       await apiFetch(`/orders/${refundTarget._id}`, {
         method: 'PATCH',
         body: JSON.stringify({ refundRequested: false, paymentStatus: 'refunded', orderStatus: 'cancelled' }),
       });
+      reqIdRef.current += 1;
+      setItems((prev) =>
+        prev.map((o) =>
+          o._id === refundTarget._id
+            ? { ...o, refundRequested: false, paymentStatus: 'refunded', orderStatus: 'cancelled' }
+            : o
+        )
+      );
+      broadcastLocalSync('order:updated', { entityId: refundTarget._id, orderStatus: 'cancelled', paymentStatus: 'refunded' });
       toast('Order marked refunded/cancelled (issue Stripe refund manually in Dashboard)');
       setRefundTarget(null);
-      void load();
     } catch (e) {
       toast((e as Error).message, false);
     } finally {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Search,
@@ -16,6 +16,7 @@ import {
 import { apiFetch } from '@/lib/api';
 import { ListingCard, SkeletonGrid, ErrorBox, Empty, type Listing } from '@/components/ui';
 import { FadeIn, StaggerGroup, StaggerItem } from '@/components/motion';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type Cat = { _id: string; name: string; icon?: string; description?: string };
 
@@ -26,29 +27,31 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const [f, l, c] = await Promise.all([
-          apiFetch('/listings/featured', {}, false),
-          apiFetch('/listings?sort=newest&limit=4', {}, false),
-          apiFetch('/categories', {}, false),
-        ]);
-        if (!active) return;
-        setFeatured(Array.isArray(f.data) ? f.data : []);
-        setLatest(Array.isArray(l.data) ? l.data : []);
-        setCats(Array.isArray(c.data) ? c.data : []);
-      } catch (e) {
-        if (active) setErr((e as Error).message || 'Could not load marketplace data.');
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
+  const loadHome = useCallback(async (silent = false) => {
+    try {
+      const [f, l, c] = await Promise.all([
+        apiFetch('/listings/featured', {}, false),
+        apiFetch('/listings?sort=newest&limit=4', {}, false),
+        apiFetch('/categories', {}, false),
+      ]);
+      setFeatured(Array.isArray(f.data) ? f.data : []);
+      setLatest(Array.isArray(l.data) ? l.data : []);
+      setCats(Array.isArray(c.data) ? c.data : []);
+      setErr('');
+    } catch (e) {
+      if (!silent) setErr((e as Error).message || 'Could not load marketplace data.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadHome();
+  }, [loadHome]);
+
+  useRealtimeSync(['listing:public', 'category:updated'], () => {
+    void loadHome(true);
+  });
 
   return (
     <div>

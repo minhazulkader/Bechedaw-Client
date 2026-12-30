@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import Shell, { userLinks } from '@/components/DashboardShell';
 import { apiFetch } from '@/lib/api';
 import { ListingCard, Empty, ErrorBox, type Listing } from '@/components/ui';
 import { useToast } from '@/components/toast';
 import { StaggerGroup, StaggerItem } from '@/components/motion';
+import { useRealtimeSync } from '@/lib/realtime';
 
 export default function WishlistPage() {
   const toast = useToast();
@@ -14,32 +15,47 @@ export default function WishlistPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
 
-  async function load() {
-    setLoading(true);
-    setErr('');
+  const hasLoadedRef = useRef(false);
+  const reqIdRef = useRef(0);
+
+  const load = useCallback(async (silent = false) => {
+    const reqId = ++reqIdRef.current;
+    if (!hasLoadedRef.current && !silent) setLoading(true);
+    if (!silent) setErr('');
     try {
       const j = await apiFetch('/wishlist');
+      if (reqId !== reqIdRef.current) return;
       setItems(
         Array.isArray(j.data)
           ? j.data.map((w: { listing: Listing }) => w.listing).filter(Boolean)
           : []
       );
+      hasLoadedRef.current = true;
+      setErr('');
     } catch (e) {
-      setErr((e as Error).message || 'Could not load wishlist.');
+      if (reqId !== reqIdRef.current) return;
+      if (!silent || !hasLoadedRef.current) {
+        setErr((e as Error).message || 'Could not load wishlist.');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
+
+  useRealtimeSync(['wishlist:updated', 'listing:public'], () => {
+    void load(true);
+  });
 
   async function remove(id: string) {
     try {
       await apiFetch(`/wishlist/${id}`, { method: 'DELETE' });
+      reqIdRef.current += 1;
+      setItems((prev) => prev.filter((item) => item._id !== id));
       toast('Removed from wishlist');
-      void load();
     } catch (e) {
       toast((e as Error).message, false);
     }

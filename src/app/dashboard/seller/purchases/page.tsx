@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, Download, MapPin, PackageCheck, RotateCcw } from 'lucide-react';
 import Shell, { sellerLinks } from '@/components/DashboardShell';
@@ -8,6 +8,7 @@ import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
 import { useToast } from '@/components/toast';
 import { StaggerGroup, StaggerItem } from '@/components/motion';
+import { broadcastLocalSync, useRealtimeSync } from '@/lib/realtime';
 
 type O = {
   _id: string;
@@ -28,28 +29,55 @@ export default function Purchases() {
   const [err, setErr] = useState('');
   const [reviews, setReviews] = useState<Record<string, { rating: number; comment: string }>>({});
 
-  async function load() {
-    setLoading(true);
-    setErr('');
+  const hasLoadedRef = useRef(false);
+  const reqIdRef = useRef(0);
+
+  const load = useCallback(async (silent = false) => {
+    const reqId = ++reqIdRef.current;
+    if (!hasLoadedRef.current && !silent) setLoading(true);
+    if (!silent) setErr('');
     try {
       const j = await apiFetch('/orders/mine');
+      if (reqId !== reqIdRef.current) return;
       setOrders(Array.isArray(j.data) ? j.data : []);
+      hasLoadedRef.current = true;
+      setErr('');
     } catch (e) {
-      setErr((e as Error).message || 'Could not load purchases.');
+      if (reqId !== reqIdRef.current) return;
+      if (!silent || !hasLoadedRef.current) {
+        setErr((e as Error).message || 'Could not load purchases.');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
+
+  useRealtimeSync(['order:updated', 'payment:updated'], () => {
+    void load(true);
+  });
 
   async function act(id: string, body: object) {
     try {
-      await apiFetch(`/orders/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      const res = await apiFetch(`/orders/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      reqIdRef.current += 1;
+      setOrders((prev) =>
+        prev.map((o) =>
+          o._id === id
+            ? {
+                ...o,
+                orderStatus: res.data?.orderStatus ?? o.orderStatus,
+                paymentStatus: res.data?.paymentStatus ?? o.paymentStatus,
+                refundRequested: res.data?.refundRequested ?? o.refundRequested,
+              }
+            : o
+        )
+      );
+      broadcastLocalSync('order:updated', { entityId: id });
       toast('Order updated');
-      void load();
     } catch (e) {
       toast((e as Error).message, false);
     }

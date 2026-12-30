@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Heart, ShoppingBag, Wallet } from 'lucide-react';
 import Shell, { userLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
 import { Empty, Badge, ErrorBox, Stars } from '@/components/ui';
 import { AnimatedNumber, StaggerGroup, StaggerItem } from '@/components/motion';
+import { useRealtimeSync } from '@/lib/realtime';
 
 type S = {
   totalOrders: number;
@@ -51,11 +52,20 @@ export default function UserHome() {
   const [s, setS] = useState<S | null>(null);
   const [err, setErr] = useState('');
 
-  useEffect(() => {
+  const load = useCallback(() => {
     apiFetch('/dashboard/user')
-      .then((j) => setS(j.data))
+      .then((j) => {
+        setS(j.data);
+        setErr('');
+      })
       .catch((e) => setErr((e as Error).message || 'Could not load dashboard stats.'));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useRealtimeSync(['order:updated', 'payment:updated', 'wishlist:updated', 'review:updated'], load);
 
   return (
     <Shell
