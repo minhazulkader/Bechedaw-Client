@@ -10,7 +10,11 @@ type Msg = {
   role: 'u' | 'a';
   text: string;
   links?: { id: string; title: string; price: number }[];
+  isWelcome?: boolean;
 };
+
+const WELCOME_MESSAGE =
+  "Hello! I'm Bechedaw Assistant. I'm here to help you find the right products, explore listings, and make buying and selling easier on Bechedaw. How may I help you today?\n\nI use AI to generate responses, so there may occasionally be inaccuracies. Please double-check important information before making a decision.";
 
 export default function Assistant() {
   const reduced = useReducedMotion();
@@ -18,7 +22,8 @@ export default function Assistant() {
   const [msgs, setMsgs] = useState<Msg[]>([
     {
       role: 'a',
-      text: "Hi! I'm the Bechedaw Assistant. Tell me what you need — e.g. \"earbuds under 1,000 BDT in Dhaka\" — and I'll suggest real listings.",
+      text: WELCOME_MESSAGE,
+      isWelcome: true,
     },
   ]);
   const [input, setInput] = useState('');
@@ -46,10 +51,11 @@ export default function Assistant() {
     setMsgs((m) => [...m, { role: 'u', text: q }]);
     setBusy(true);
     try {
+      const history = msgs.filter((m) => !m.isWelcome).slice(-6);
       const r = await fetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: q, history: msgs.slice(-6) }),
+        body: JSON.stringify({ message: q, history }),
         signal: AbortSignal.timeout(20000),
       });
       if (!r.ok) {
