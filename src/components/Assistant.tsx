@@ -50,7 +50,11 @@ export default function Assistant() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: q, history: msgs.slice(-6) }),
+        signal: AbortSignal.timeout(20000),
       });
+      if (!r.ok) {
+        throw new Error(`HTTP ${r.status}`);
+      }
       const j = await r.json();
       setMsgs((m) => [
         ...m,
@@ -60,10 +64,17 @@ export default function Assistant() {
           links: j.listings,
         },
       ]);
-    } catch {
+    } catch (err) {
+      const isTimeout =
+        err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
       setMsgs((m) => [
         ...m,
-        { role: 'a', text: 'Assistant is unavailable right now. Please browse listings directly.' },
+        {
+          role: 'a',
+          text: isTimeout
+            ? 'The assistant took too long to respond. Please try again or browse listings directly.'
+            : 'Assistant is unavailable right now. Please browse listings directly.',
+        },
       ]);
     } finally {
       setBusy(false);
