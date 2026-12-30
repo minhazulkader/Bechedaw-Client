@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, MapPin, Truck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, MapPin, Phone, Truck } from 'lucide-react';
 import Shell, { sellerLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
@@ -15,6 +15,7 @@ type SaleOrder = {
   paymentStatus: string;
   createdAt: string;
   shippingAddress?: string;
+  phone?: string;
   buyer?: { name?: string; email?: string };
   listing?: { title?: string };
 };
@@ -115,6 +116,12 @@ export default function Sales() {
                       <MapPin size={14} className="shrink-0 text-stone-400" />
                       <span>Ship to: {o.shippingAddress || '—'}</span>
                     </p>
+                    {o.phone && (
+                      <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-500">
+                        <Phone size={13} className="shrink-0 text-stone-400" />
+                        <span>Buyer phone: {o.phone}</span>
+                      </p>
+                    )}
                   </div>
                   <div className="sm:text-right">
                     <p className="text-lg font-extrabold text-brand-700">{fmtBDT(o.amount)}</p>
