@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Check, Download, MapPin, PackageCheck, RotateCcw } from 'lucide-react';
@@ -23,6 +23,30 @@ type O = {
 };
 
 const STEPS = ['pending', 'confirmed', 'shipped', 'delivered'];
+const VERIFIED_SESSIONS_KEY = 'verified_sessions';
+
+function getVerifiedSessions(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = sessionStorage.getItem(VERIFIED_SESSIONS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function markSessionVerified(sid: string) {
+  if (typeof window === 'undefined') return;
+  const next = Array.from(new Set([...getVerifiedSessions(), sid])).slice(-20);
+  sessionStorage.setItem(VERIFIED_SESSIONS_KEY, JSON.stringify(next));
+}
+
+function unmarkSessionVerified(sid: string) {
+  if (typeof window === 'undefined') return;
+  const next = getVerifiedSessions().filter((v) => v !== sid);
+  sessionStorage.setItem(VERIFIED_SESSIONS_KEY, JSON.stringify(next));
+}
 
 function OrderTimeline({ status }: { status: string }) {
   const idx = STEPS.indexOf(status);
@@ -60,9 +84,9 @@ function Inner() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [reviews, setReviews] = useState<Record<string, { rating: number; comment: string }>>({});
-  const verifiedRef = typeof window !== 'undefined' ? sessionStorage.getItem('verified') : '';
+  const verifyingRef = useRef<Set<string>>(new Set());
   const [verifyErr, setVerifyErr] = useState('');
-  const [sidState] = useState(() =>
+  const [sidState, setSidState] = useState(() =>
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('session_id') || '' : ''
   );
 
@@ -84,25 +108,34 @@ function Inner() {
   }, []);
 
   async function doVerify(sid: string) {
+    if (!sid || verifyingRef.current.has(sid)) return;
+    verifyingRef.current.add(sid);
     try {
       await apiFetch('/payments/checkout-verify', {
         method: 'POST',
         body: JSON.stringify({ sessionId: sid }),
       });
-      sessionStorage.setItem('verified', sid);
+      markSessionVerified(sid);
       setVerifyErr('');
       toast('Payment verified! Order confirmed.');
       void load();
     } catch (e) {
-      sessionStorage.removeItem('verified');
+      unmarkSessionVerified(sid);
       setVerifyErr((e as Error).message);
       toast((e as Error).message, false);
+    } finally {
+      verifyingRef.current.delete(sid);
     }
   }
 
   useEffect(() => {
     const sid = sp.get('session_id');
-    if (sid && !verifiedRef) void doVerify(sid);
+    if (!sid) return;
+    setSidState(sid);
+    setVerifyErr('');
+    if (!getVerifiedSessions().includes(sid) && !verifyingRef.current.has(sid)) {
+      void doVerify(sid);
+    }
   }, [sp]);
 
   async function act(id: string, body: object) {
@@ -160,7 +193,10 @@ function Inner() {
           </p>
           <button
             className="btn-primary btn-sm"
-            onClick={() => sidState && void doVerify(sidState)}
+            onClick={() => {
+              const targetSid = sp.get('session_id') || sidState;
+              if (targetSid) void doVerify(targetSid);
+            }}
           >
             Retry verification
           </button>

@@ -55,7 +55,7 @@ export default function AdminOrders() {
         method: 'PATCH',
         body: JSON.stringify({ refundRequested: false, paymentStatus: 'refunded', orderStatus: 'cancelled' }),
       });
-      toast('Order marked refunded/cancelled');
+      toast('Order marked refunded/cancelled (issue Stripe refund manually in Dashboard)');
       setRefundTarget(null);
       void load();
     } catch (e) {
@@ -195,9 +195,9 @@ export default function AdminOrders() {
 
       <ConfirmDialog
         open={Boolean(refundTarget)}
-        title="Process refund & cancel order?"
-        description={`Mark order ${refundTarget ? String(refundTarget._id).slice(-8) : ''} as refunded and cancelled? Remember to also issue the Stripe refund in your Stripe dashboard unless automated.`}
-        confirmLabel="Mark refunded"
+        title="Mark order refunded & cancelled?"
+        description={`This updates order ${refundTarget ? String(refundTarget._id).slice(-8) : ''} in Bechedaw only — it does NOT issue an automatic Stripe refund. Remember to refund the payment manually in your Stripe Dashboard.`}
+        confirmLabel="Mark refunded (DB only)"
         tone="danger"
         busy={refunding}
         onConfirm={() => void confirmRefund()}
