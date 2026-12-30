@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { MapPin, Eye, Heart, Star } from 'lucide-react';
+import { MapPin, Eye, Heart, Star, Sparkles } from 'lucide-react';
 import { fmtBDT } from '@/lib/api';
 
 export type Listing = {
@@ -63,7 +63,7 @@ export function Stars({ rating, size = 14 }: { rating: number; size?: number }) 
   );
 }
 
-export function ListingCard({ l }: { l: Listing }) {
+export function ListingCard({ l, priority = false }: { l: Listing; priority?: boolean }) {
   const img =
     l.images?.[0] || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=900';
   const isSoldOut = l.status === 'sold' || (typeof l.stock === 'number' && l.stock <= 0);
@@ -73,19 +73,27 @@ export function ListingCard({ l }: { l: Listing }) {
     <Link
       href={`/listings/${l.slug || l._id}`}
       prefetch={true}
-      className="card group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lg"
+      className="card group flex h-full flex-col overflow-hidden border-stone-200/90 transition-all duration-300 ease-out hover:-translate-y-1 hover:border-brand-300/90 hover:shadow-[0_14px_34px_-12px_rgba(4,120,87,0.18)]"
     >
-      <div className="relative aspect-[4/3] shrink-0 overflow-hidden bg-stone-100">
+      <div className="relative aspect-[4/3] shrink-0 overflow-hidden border-b border-stone-100 bg-white">
         <Image
           src={img}
           alt={l.title}
           fill
-          className="object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+          priority={priority}
+          sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"
+          className="object-contain p-2.5 transition-transform duration-500 ease-out group-hover:scale-[1.06]"
           unoptimized
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/20 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         />
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
           {l.featured && (
-            <span className="badge bg-amber-400 text-stone-950 shadow-sm">Featured</span>
+            <span className="badge bg-amber-400 text-stone-950 shadow-sm">
+              <Sparkles size={11} /> Featured
+            </span>
           )}
           {isSoldOut && <span className="badge bg-slate-900/90 text-white">Sold out</span>}
           {lowStock && (
@@ -95,22 +103,24 @@ export function ListingCard({ l }: { l: Listing }) {
           )}
         </div>
         {l.condition && (
-          <span className="badge absolute right-3 top-3 bg-white/95 capitalize text-slate-800 shadow-sm">
+          <span className="badge absolute right-3 top-3 bg-white/95 capitalize text-slate-800 shadow-sm backdrop-blur-sm">
             {l.condition}
           </span>
         )}
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <p className="text-lg font-extrabold tracking-tight text-brand-700">
             {fmtBDT(l.price)}
           </p>
           {typeof l.stock === 'number' && l.stock > 3 && (
-            <span className="text-[11px] font-medium text-brand-700">{l.stock} in stock</span>
+            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
+              {l.stock} in stock
+            </span>
           )}
         </div>
-        <h3 className="mt-0.5 line-clamp-2 font-semibold text-slate-900 transition-colors group-hover:text-brand-800">
+        <h3 className="mt-1 line-clamp-2 min-h-[2.75rem] text-[15px] font-semibold leading-snug text-slate-900 transition-colors group-hover:text-brand-800">
           {l.title}
         </h3>
         {l.description && (
@@ -120,21 +130,21 @@ export function ListingCard({ l }: { l: Listing }) {
         )}
 
         <div className="mt-auto flex items-center justify-between border-t border-stone-100 pt-3 text-xs text-stone-500">
-          <span className="inline-flex items-center gap-1 truncate">
-            <MapPin size={13} className="shrink-0" />
-            {l.location || 'Bangladesh'}
+          <span className="inline-flex min-w-0 items-center gap-1 truncate">
+            <MapPin size={13} className="shrink-0 text-stone-400" />
+            <span className="truncate">{l.location || 'Bangladesh'}</span>
           </span>
           <span className="inline-flex shrink-0 items-center gap-1">
-            <Eye size={13} />
+            <Eye size={13} className="text-stone-400" />
             {l.views || 0}
           </span>
         </div>
 
-        <div className="mt-2 flex items-center justify-between text-xs">
+        <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
           <span className="truncate text-stone-500">
             {l.category ? `${l.category.icon || ''} ${l.category.name}` : 'Marketplace'}
           </span>
-          <span className="shrink-0 font-semibold text-brand-700 transition-transform group-hover:translate-x-0.5">
+          <span className="shrink-0 font-semibold text-brand-700 transition-transform duration-200 group-hover:translate-x-1">
             View Details →
           </span>
         </div>
