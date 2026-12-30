@@ -2,6 +2,8 @@
 
 Next.js 15 App Router frontend for **Bechedaw**, a community buy-and-sell marketplace built with TypeScript, Tailwind CSS, Better Auth, Framer Motion, and Lucide icons.
 
+- **Live Website**: https://bechedaw-marketplace.vercel.app
+- **Live Backend API**: https://bechedaw-api-egt9.onrender.com
 - **Client repository**: https://github.com/minhazulkader/Bechedaw-Client
 - **Server repository**: https://github.com/minhazulkader/Bechedaw-Server
 
@@ -20,12 +22,20 @@ Next.js 15 App Router frontend for **Bechedaw**, a community buy-and-sell market
 - **Seller** (`/dashboard/seller`): Approved-seller hub with inventory & paid revenue metrics, monthly sales trend, listings CRUD with stock & ImgBB multi-image upload, sales fulfillment (paid-only shipping guard), buyer purchases view, business profile, and notifications.
 - **Admin** (`/dashboard/admin`): Platform analytics, user management (search, ban/unban, role changes), seller application review, listing moderation & featuring, category CRUD, order filtering (status + date range) & refund handling, transactions table, review moderation, and notifications.
 
-## Tech Stack
+## Tech Stack & Key npm Packages
 
-- **Framework**: Next.js 15 (App Router), React 19, TypeScript 5
-- **Styling & UI**: Tailwind CSS 3.4, Framer Motion 12, Lucide React
-- **Authentication**: Better Auth (MongoDB adapter, JWT plugin, optional Google OAuth)
-- **Integrations**: Express API (`NEXT_PUBLIC_API_URL`), Google Gemini (server route), ImgBB image uploads (`/api/upload`)
+- **Framework**: `next` (Next.js 15 App Router), `react` 19, `react-dom` 19, `typescript` 5
+- **Styling & Animation**: `tailwindcss` 3.4, `framer-motion` 12, `lucide-react`
+- **Authentication & Database**: `better-auth` (MongoDB adapter, JWT plugin, optional Google OAuth), `mongodb`
+- **Integrations**: Express REST + SSE API (`NEXT_PUBLIC_API_URL`), Google Gemini (`/api/assistant`), ImgBB image uploads (`/api/upload`)
+
+## Roles & Test Accounts
+
+Bechedaw enforces three roles (`admin`, `user`, `seller`) verified server-side via JWT/JWKS:
+
+- **Buyer (`user`)**: Register on `/register` with **Buyer** selected (active immediately).
+- **Seller (`seller`)**: Register on `/register?role=seller` or apply via `/become-a-seller` (starts `pending`; an admin approves via `/dashboard/admin/sellers`).
+- **Admin (`admin`)**: Promoted in MongoDB (`role: "admin"`) or via an existing admin account. No live passwords are stored in this repository.
 
 ## Project Structure
 

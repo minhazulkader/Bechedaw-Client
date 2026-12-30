@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Eye, Search, X } from 'lucide-react';
 import Shell, { adminLinks } from '@/components/DashboardShell';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
@@ -21,6 +21,8 @@ export default function AdminOrders() {
   const [loading, setLoading] = useState(true);
   const [refundTarget, setRefundTarget] = useState<any | null>(null);
   const [refunding, setRefunding] = useState(false);
+  const [detailOrder, setDetailOrder] = useState<any | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const hasLoadedRef = useRef(false);
   const reqIdRef = useRef(0);
@@ -88,6 +90,28 @@ export default function AdminOrders() {
       toast((e as Error).message, false);
     } finally {
       setRefunding(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!detailOrder) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDetailOrder(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [detailOrder]);
+
+  async function openDetails(order: any) {
+    setDetailOrder(order);
+    setDetailLoading(true);
+    try {
+      const j = await apiFetch(`/orders/${order._id}`);
+      if (j?.data) setDetailOrder(j.data);
+    } catch {
+      // Keep the row summary already visible if refresh fails.
+    } finally {
+      setDetailLoading(false);
     }
   }
 
@@ -204,6 +228,13 @@ export default function AdminOrders() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge>{o.orderStatus}</Badge>
               <Badge>{o.paymentStatus}</Badge>
+              <button
+                type="button"
+                className="btn-outline btn-sm"
+                onClick={() => void openDetails(o)}
+              >
+                <Eye size={14} /> Details
+              </button>
               {o.refundRequested && (
                 <>
                   <span className="badge bg-orange-100 text-orange-800">refund requested</span>
@@ -229,6 +260,111 @@ export default function AdminOrders() {
         onConfirm={() => void confirmRefund()}
         onCancel={() => !refunding && setRefundTarget(null)}
       />
+
+      {detailOrder && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-order-detail-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          onClick={() => setDetailOrder(null)}
+        >
+          <div
+            className="card max-h-[90vh] w-full max-w-lg overflow-y-auto p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-4">
+              <div className="min-w-0">
+                <h2 id="admin-order-detail-title" className="text-lg font-bold text-slate-900">
+                  {detailOrder.listing?.title || 'Order Details'}
+                </h2>
+                <p className="mt-0.5 font-mono text-xs text-stone-400">
+                  Order ID: {detailOrder._id}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close order details"
+                onClick={() => setDetailOrder(null)}
+                className="rounded-lg p-1.5 text-stone-500 transition-colors hover:bg-stone-100 hover:text-slate-900"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {detailOrder.listing?.images?.[0] && (
+              <div className="mt-4 overflow-hidden rounded-xl border border-stone-200 bg-white">
+                <img
+                  src={detailOrder.listing.images[0]}
+                  alt={detailOrder.listing.title || 'Order item'}
+                  className="h-44 w-full object-contain p-2"
+                />
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                <Badge>{detailOrder.orderStatus}</Badge>
+                <Badge>{detailOrder.paymentStatus}</Badge>
+                {detailOrder.refundRequested && (
+                  <span className="badge bg-orange-100 text-orange-800">refund requested</span>
+                )}
+              </div>
+              <p className="text-xl font-extrabold text-brand-700">{fmtBDT(detailOrder.amount)}</p>
+            </div>
+
+            <dl className="mt-4 grid gap-3 rounded-xl bg-stone-50 p-4 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-400">
+                  Buyer
+                </dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {detailOrder.buyer?.name || '—'}
+                  {detailOrder.buyer?.email ? ` (${detailOrder.buyer.email})` : ''}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-400">
+                  Seller
+                </dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {detailOrder.seller?.businessName || detailOrder.seller?.name || '—'}
+                  {detailOrder.seller?.email ? ` (${detailOrder.seller.email})` : ''}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-400">
+                  Shipping Address
+                </dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {detailOrder.shippingAddress || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-400">
+                  Phone &amp; Date
+                </dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {detailOrder.phone || '—'} • {fmtDate(detailOrder.createdAt)}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-5 flex items-center justify-between gap-2">
+              <span className="text-xs text-stone-400">
+                {detailLoading ? 'Refreshing latest order details…' : 'Live order record'}
+              </span>
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => setDetailOrder(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </Shell>
   );
 }

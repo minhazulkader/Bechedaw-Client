@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { CheckCircle2, Clock } from 'lucide-react';
-import Shell, { userLinks } from '@/components/DashboardShell';
+import Shell, { useMe, userLinks } from '@/components/DashboardShell';
 import { apiFetch, fmtDate } from '@/lib/api';
 import { useToast } from '@/components/toast';
 import { Badge, ErrorBox } from '@/components/ui';
@@ -17,6 +18,8 @@ type SellerApp = {
 };
 
 export default function BecomeSellerDash() {
+  const { me } = useMe();
+  const router = useRouter();
   const toast = useToast();
   const [app, setApp] = useState<SellerApp | null>(null);
   const [err, setErr] = useState('');
@@ -37,6 +40,12 @@ export default function BecomeSellerDash() {
       setErr((e as Error).message || '');
     }
   }, []);
+
+  useEffect(() => {
+    if (me?.role === 'seller' && me?.sellerStatus === 'approved') {
+      router.replace('/dashboard/seller');
+    }
+  }, [me, router]);
 
   useEffect(() => {
     void load();
