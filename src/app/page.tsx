@@ -7,7 +7,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Compass,
-  MapPin,
   MessageSquareCheck,
   PackageCheck,
   ShieldCheck,
@@ -93,6 +92,32 @@ const PILLARS = [
   },
 ] as const;
 
+function pickDiverseHeroItems(items: Listing[], limit = 4): Listing[] {
+  const picked: Listing[] = [];
+  const usedIds = new Set<string>();
+  const usedCats = new Set<string>();
+
+  for (const item of items) {
+    if (picked.length >= limit) break;
+    const catKey = item.category?._id || item.category?.name || '';
+    if (catKey && !usedCats.has(catKey)) {
+      picked.push(item);
+      usedIds.add(item._id);
+      usedCats.add(catKey);
+    }
+  }
+
+  for (const item of items) {
+    if (picked.length >= limit) break;
+    if (!usedIds.has(item._id)) {
+      picked.push(item);
+      usedIds.add(item._id);
+    }
+  }
+
+  return picked;
+}
+
 function HeroShowcase({
   items,
   loading,
@@ -100,34 +125,50 @@ function HeroShowcase({
   items: Listing[];
   loading: boolean;
 }) {
-  const showcase = items.slice(0, 3);
+  const showcase = pickDiverseHeroItems(items, 4);
 
   if (loading) {
     return (
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
-        <div className="col-span-2 h-52 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06] sm:h-60" />
-        <div className="h-36 animate-pulse rounded-2xl border border-white/10 bg-white/[0.06] sm:h-40" />
-        <div className="h-36 animate-pulse rounded-2xl border border-white/10 bg-white/[0.06] sm:h-40" />
+      <div className="rounded-3xl border border-stone-200/90 bg-stone-100/80 p-3.5 sm:p-4">
+        <div className="flex items-center justify-between px-1">
+          <div className="h-3.5 w-36 animate-pulse rounded-full bg-stone-200" />
+          <div className="h-3.5 w-16 animate-pulse rounded-full bg-stone-200" />
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-2xl border border-stone-200/80 bg-white p-2.5 sm:p-3"
+            >
+              <div className="aspect-[4/3] w-full animate-pulse rounded-xl bg-stone-100" />
+              <div className="mt-2.5 h-2.5 w-16 animate-pulse rounded bg-stone-100" />
+              <div className="mt-1.5 h-3.5 w-4/5 animate-pulse rounded bg-stone-200/80" />
+              <div className="mt-1.5 h-3.5 w-1/2 animate-pulse rounded bg-stone-200" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
 
   if (showcase.length === 0) {
     return (
-      <div className="rounded-3xl border border-white/15 bg-white/[0.08] p-5 backdrop-blur-md sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+      <div className="rounded-3xl border border-stone-200 bg-stone-50 p-6">
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">
           Why Bechedaw.com
         </p>
-        <h2 className="mt-1 text-lg font-bold sm:text-xl">Built for safer local trade</h2>
+        <h2 className="mt-1 text-lg font-bold text-slate-900 sm:text-xl">
+          Built for safer local trade
+        </h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
           {PILLARS.slice(0, 4).map(({ icon: Icon, title, desc }) => (
             <div key={title} className="flex items-start gap-3">
-              <span className="mt-0.5 shrink-0 rounded-xl bg-brand-500/20 p-2 text-amber-300">
+              <span className="mt-0.5 shrink-0 rounded-xl bg-brand-50 p-2 text-brand-700 ring-1 ring-brand-200/70">
                 <Icon size={18} />
               </span>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-white">{title}</p>
-                <p className="text-xs text-brand-100/80">{desc}</p>
+                <p className="text-sm font-semibold text-slate-900">{title}</p>
+                <p className="text-xs leading-relaxed text-stone-600">{desc}</p>
               </div>
             </div>
           ))}
@@ -136,63 +177,28 @@ function HeroShowcase({
     );
   }
 
-  const primary = showcase[0];
-  const secondary = showcase.slice(1, 3);
-
   return (
-    <div className="relative">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -inset-4 rounded-[2.5rem] bg-gradient-to-tr from-emerald-500/20 via-transparent to-amber-400/15 blur-2xl"
-      />
-      <div className="relative grid grid-cols-2 gap-3.5 sm:gap-4">
-        {/* Primary real featured product card */}
+    <div className="rounded-3xl border border-stone-200/90 bg-stone-100/75 p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+          Curated Across Categories
+        </p>
         <Link
-          href={`/listings/${primary.slug || primary._id}`}
+          href="/listings"
           prefetch={true}
-          className="group col-span-2 overflow-hidden rounded-3xl border border-white/15 bg-white/[0.08] p-3 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-amber-300/50 hover:bg-white/[0.12] sm:p-3.5"
+          className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-700 transition-colors hover:text-brand-900"
         >
-          <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-white">
-            <Image
-              src={
-                primary.images?.[0] ||
-                'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=900'
-              }
-              alt={primary.title}
-              fill
-              priority
-              sizes="(max-width: 1023px) 100vw, 45vw"
-              className="object-contain p-3 transition-transform duration-500 ease-out group-hover:scale-105"
-              unoptimized
-            />
-            <span className="badge absolute left-3 top-3 bg-amber-400 text-stone-950 shadow-sm">
-              <Sparkles size={11} /> Featured Pick
-            </span>
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-3 px-1">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-white sm:text-base">
-                {primary.title}
-              </p>
-              <p className="truncate text-xs text-brand-100/75">
-                {primary.category?.name || 'Marketplace'}
-              </p>
-            </div>
-            <p className="shrink-0 rounded-full bg-amber-400/15 px-3 py-1 text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/30">
-              {fmtBDT(primary.price)}
-            </p>
-          </div>
+          Explore all <ArrowRight size={13} />
         </Link>
+      </div>
 
-        {/* Two secondary real featured product cards */}
-        {secondary.map((item, idx) => (
+      <div className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3">
+        {showcase.map((item, idx) => (
           <Link
             key={item._id}
             href={`/listings/${item.slug || item._id}`}
             prefetch={true}
-            className={`group overflow-hidden rounded-2xl border border-white/15 bg-white/[0.08] p-2.5 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300/50 hover:bg-white/[0.12] ${
-              idx === 0 ? 'lg:animate-float-slow' : ''
-            }`}
+            className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md sm:p-3"
           >
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-white">
               <Image
@@ -202,16 +208,20 @@ function HeroShowcase({
                 }
                 alt={item.title}
                 fill
-                sizes="(max-width: 1023px) 50vw, 22vw"
-                className="object-contain p-2 transition-transform duration-500 ease-out group-hover:scale-105"
+                priority={idx < 2}
+                sizes="(max-width: 1023px) 46vw, 22vw"
+                className="object-contain p-1.5 transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                 unoptimized
               />
             </div>
-            <div className="mt-2 px-0.5">
-              <p className="truncate text-xs font-semibold text-white sm:text-sm">
+            <div className="mt-2.5 min-w-0">
+              <p className="truncate text-[11px] font-medium text-stone-500">
+                {item.category?.name || 'Marketplace'}
+              </p>
+              <p className="mt-0.5 truncate text-xs font-semibold text-slate-900 transition-colors group-hover:text-brand-800 sm:text-sm">
                 {item.title}
               </p>
-              <p className="mt-0.5 text-xs font-extrabold text-amber-300 sm:text-sm">
+              <p className="mt-1 text-xs font-extrabold text-brand-700 sm:text-sm">
                 {fmtBDT(item.price)}
               </p>
             </div>
@@ -258,49 +268,39 @@ export default function Home() {
   return (
     <div className="overflow-x-clip">
       {/* A. Hero Section */}
-      <section className="relative overflow-hidden bg-brand-950 text-white">
-        <div
-          aria-hidden="true"
-          className="bg-grid-subtle pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.28),transparent_48%),radial-gradient(circle_at_bottom_left,rgba(251,191,36,0.12),transparent_46%)]"
-        />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-12 lg:gap-12 lg:py-16">
+      <section className="relative border-b border-stone-200/90 bg-gradient-to-b from-stone-50/70 via-white to-white">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-12 lg:gap-12 lg:py-14">
           <div className="min-w-0 lg:col-span-6">
-            <FadeIn y={8} delay={0}>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-amber-300 backdrop-blur-sm">
-                <MapPin size={13} className="shrink-0" />
-                Trusted Community Marketplace across Bangladesh
+            <FadeIn y={6} delay={0}>
+              <span className="inline-flex items-center gap-2 rounded-full border border-brand-200/90 bg-brand-50/80 px-3.5 py-1 text-xs font-semibold text-brand-800">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-600" />
+                Bangladesh Community Marketplace
               </span>
             </FadeIn>
 
-            <FadeIn y={14} delay={0.07}>
-              <h1 className="mt-5 text-3xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.5rem]">
-                Buy &amp; sell quality goods,{' '}
-                <span className="bg-gradient-to-r from-amber-300 via-amber-400 to-emerald-300 bg-clip-text text-transparent">
-                  safely in BDT.
-                </span>
+            <FadeIn y={12} delay={0.05}>
+              <h1 className="mt-4 text-3xl font-extrabold leading-[1.08] tracking-tight text-slate-900 sm:text-5xl lg:text-[3.25rem]">
+                Shop quality finds from verified sellers in{' '}
+                <span className="text-brand-700">BDT.</span>
               </h1>
             </FadeIn>
 
-            <FadeIn y={12} delay={0.14}>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-brand-100/90 sm:text-base md:text-lg">
-                Discover everyday essentials, electronics, fashion, and home items from approved
-                sellers — with admin-moderated listings, transparent ৳ pricing, and server-verified
+            <FadeIn y={10} delay={0.1}>
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-stone-600 sm:text-base md:text-[17px]">
+                Discover electronics, fashion, home essentials, and more from approved sellers
+                across Bangladesh — with moderated listings, clear ৳ pricing, and server-verified
                 checkout.
               </p>
             </FadeIn>
 
-            <FadeIn y={10} delay={0.2}>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <FadeIn y={8} delay={0.15}>
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <Link
                   href="/listings"
                   prefetch={true}
-                  className="btn-primary group min-h-[48px] w-full !bg-amber-400 !text-stone-950 shadow-lg shadow-amber-500/20 hover:!bg-amber-300 sm:w-auto sm:!px-7"
+                  className="btn-primary group min-h-[46px] w-full sm:w-auto sm:!px-7"
                 >
-                  Browse Listings
+                  Browse Products
                   <ArrowRight
                     size={16}
                     className="transition-transform duration-200 group-hover:translate-x-1"
@@ -309,32 +309,54 @@ export default function Home() {
                 <Link
                   href="/become-a-seller"
                   prefetch={true}
-                  className="btn-ghost min-h-[48px] w-full border border-white/25 !bg-white/10 !text-white backdrop-blur-sm hover:!bg-white/20 sm:w-auto sm:!px-7"
+                  className="btn-outline min-h-[46px] w-full !border-stone-300 !bg-white !text-slate-800 hover:!border-brand-600 hover:!bg-brand-50/60 hover:!text-brand-800 sm:w-auto sm:!px-6"
                 >
-                  <Store size={16} /> Become a Seller
+                  <Store size={16} /> Start Selling
                 </Link>
               </div>
             </FadeIn>
 
-            <FadeIn y={8} delay={0.26}>
-              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-white/10 pt-5 text-xs font-medium text-brand-100/85 sm:text-sm">
+            {cats.length > 0 && (
+              <FadeIn y={8} delay={0.2}>
+                <div className="mt-6">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                    Shop by category
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {cats.slice(0, 6).map((c) => (
+                      <Link
+                        key={c._id}
+                        href={`/listings?category=${c._id}`}
+                        prefetch={true}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
+                      >
+                        {c.name}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </FadeIn>
+            )}
+
+            <FadeIn y={6} delay={0.24}>
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-stone-200/80 pt-4 text-xs font-medium text-stone-600">
                 <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck size={15} className="text-emerald-400" /> Admin-moderated listings
+                  <ShieldCheck size={15} className="shrink-0 text-brand-600" />
+                  Admin-moderated listings
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Wallet size={15} className="text-amber-300" /> Server-verified BDT checkout
+                  <Wallet size={15} className="shrink-0 text-brand-600" />
+                  Server-verified BDT checkout
                 </span>
-                {cats.length > 0 && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 size={15} className="text-emerald-400" /> {cats.length} live
-                    categories
-                  </span>
-                )}
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={15} className="shrink-0 text-brand-600" />
+                  Delivered-order reviews
+                </span>
               </div>
             </FadeIn>
           </div>
 
-          <ScaleIn delay={0.14} className="min-w-0 lg:col-span-6">
+          <ScaleIn delay={0.1} className="min-w-0 lg:col-span-6">
             <HeroShowcase items={featured} loading={loading} />
           </ScaleIn>
         </div>

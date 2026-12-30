@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
 import { apiFetch } from '@/lib/api';
 import { useToast } from '@/components/toast';
+import { RevealGrid, RevealItem, RevealSection } from '@/components/motion';
 import {
   Store,
   ShieldCheck,
@@ -142,27 +143,57 @@ export default function BecomeSeller() {
         </div>
 
         {/* Simple Onboarding Steps */}
-        <div className="mt-12 rounded-3xl border border-stone-200 bg-white p-6 sm:p-8">
-          <h2 className="text-center text-xl font-bold text-slate-900 sm:text-2xl">
-            How selling works
-          </h2>
-          <div className="mt-7 grid gap-6 md:grid-cols-3">
-            {STEPS.map(({ step, icon: Icon, title, desc }) => (
-              <div key={step} className="flex items-start gap-3.5 md:flex-col md:items-center md:text-center">
-                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
-                  <Icon size={22} />
-                  <span className="absolute -right-1.5 -top-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-stone-950">
-                    {step}
-                  </span>
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900">{title}</h3>
-                  <p className="mt-1 text-sm text-stone-500">{desc}</p>
-                </div>
-              </div>
-            ))}
+        <section
+          id="how-selling-works"
+          aria-labelledby="how-selling-works-heading"
+          className="relative mt-14 overflow-hidden rounded-3xl border border-stone-200/90 bg-gradient-to-b from-brand-50/55 via-white to-stone-50/80 px-5 py-10 sm:px-8 sm:py-12 lg:px-10"
+        >
+          <RevealSection className="mx-auto max-w-2xl text-center">
+            <span className="section-eyebrow">Simple Onboarding</span>
+            <h2
+              id="how-selling-works-heading"
+              className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"
+            >
+              How Selling Works
+            </h2>
+            <p className="mt-2 text-sm text-stone-600 sm:text-base">
+              From creating your seller account to publishing approved listings in three clear
+              steps.
+            </p>
+          </RevealSection>
+
+          <div className="relative mt-9">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-[16.66%] right-[16.66%] top-1/2 hidden h-[2px] -translate-y-1/2 bg-gradient-to-r from-brand-200 via-brand-400/75 to-brand-200 md:block"
+            />
+            <RevealGrid stagger={0.07} className="relative grid gap-5 md:grid-cols-3 md:gap-6">
+              {STEPS.map(({ step, icon: Icon, title, desc }) => (
+                <RevealItem key={step} className="h-full">
+                  <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-[0_16px_34px_-14px_rgba(4,120,87,0.2)]">
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-500 to-emerald-400 opacity-75 transition-opacity duration-300 group-hover:opacity-100"
+                    />
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="inline-flex items-center rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-brand-800">
+                        Step {step}
+                      </span>
+                      <span className="text-2xl font-black tracking-tight text-stone-200 transition-colors duration-300 group-hover:text-brand-200">
+                        {step}
+                      </span>
+                    </div>
+                    <span className="mt-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-200/80 transition-all duration-300 group-hover:scale-105 group-hover:bg-brand-700 group-hover:text-white group-hover:ring-brand-700">
+                      <Icon size={22} />
+                    </span>
+                    <h3 className="mt-4 text-lg font-bold text-slate-900">{title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-stone-600">{desc}</p>
+                  </article>
+                </RevealItem>
+              ))}
+            </RevealGrid>
           </div>
-        </div>
+        </section>
 
         {/* Application Form or Auth Prompt */}
         <div className="mt-12">

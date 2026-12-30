@@ -72,34 +72,50 @@ function RegisterForm() {
 
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <label className="label">Full name</label>
+            <label htmlFor="register-name" className="label">
+              Full name
+            </label>
             <input
+              id="register-name"
               required
-              className="input min-h-[44px]"
+              autoComplete="name"
+              placeholder="Enter your full name"
+              className="input min-h-[44px] placeholder:text-stone-500"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </div>
           <div>
-            <label className="label">Email</label>
+            <label htmlFor="register-email" className="label">
+              Email
+            </label>
             <input
+              id="register-email"
               required
               type="email"
-              className="input min-h-[44px]"
+              autoComplete="email"
+              placeholder="Enter your email address"
+              className="input min-h-[44px] placeholder:text-stone-500"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
           <div>
-            <label className="label">Password</label>
+            <label htmlFor="register-password" className="label">
+              Password
+            </label>
             <input
+              id="register-password"
               required
               type="password"
-              className="input min-h-[44px]"
+              autoComplete="new-password"
+              placeholder="Create a password"
+              aria-describedby="register-password-hint"
+              className="input min-h-[44px] placeholder:text-stone-500"
               value={pw}
               onChange={(e) => setPw(e.target.value)}
             />
-            <p className="mt-1 text-xs text-stone-400">
+            <p id="register-password-hint" className="mt-1 text-xs text-stone-400">
               Minimum 6 characters, one uppercase and one lowercase letter.
             </p>
           </div>
@@ -151,9 +167,12 @@ function RegisterForm() {
 
           {role === 'seller' && (
             <div>
-              <label className="label">Business name (optional)</label>
+              <label htmlFor="register-business-name" className="label">
+                Business name (optional)
+              </label>
               <input
-                className="input min-h-[44px]"
+                id="register-business-name"
+                className="input min-h-[44px] placeholder:text-stone-500"
                 value={biz}
                 onChange={(e) => setBiz(e.target.value)}
                 placeholder="Your shop or brand name"

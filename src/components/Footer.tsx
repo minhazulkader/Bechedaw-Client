@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Mail, MapPin, Phone, ShoppingBag } from 'lucide-react';
+import { MapPin, ShoppingBag } from 'lucide-react';
 
 export default function Footer() {
   const [email, setEmail] = useState('');
@@ -68,12 +68,6 @@ export default function Footer() {
           <ul className="space-y-2 text-sm text-brand-100/80">
             <li className="flex items-center gap-2">
               <MapPin size={16} className="shrink-0" /> Dhaka, Bangladesh
-            </li>
-            <li className="flex items-center gap-2">
-              <Mail size={16} className="shrink-0" /> hello@bechedaw.com
-            </li>
-            <li className="flex items-center gap-2">
-              <Phone size={16} className="shrink-0" /> +880 1700-000000
             </li>
           </ul>
           {done ? (
