@@ -4,6 +4,49 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { MapPin, ShoppingBag } from 'lucide-react';
 
+const SOCIAL_ITEMS = [
+  {
+    name: 'X',
+    url: process.env.NEXT_PUBLIC_SOCIAL_X_URL?.trim() || '',
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+      </svg>
+    ),
+  },
+  {
+    name: 'Facebook',
+    url: process.env.NEXT_PUBLIC_SOCIAL_FACEBOOK_URL?.trim() || '',
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+        <path d="M13.5 21v-7.5h2.55l.38-3H13.5V8.6c0-.87.24-1.46 1.49-1.46h1.59V4.46c-.28-.04-1.22-.12-2.32-.12-2.3 0-3.87 1.4-3.87 3.98V10.5H7.8v3h2.59V21h3.11z" />
+      </svg>
+    ),
+  },
+  {
+    name: 'Instagram',
+    url: process.env.NEXT_PUBLIC_SOCIAL_INSTAGRAM_URL?.trim() || '',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        className="h-4 w-4 fill-none stroke-current"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+      </svg>
+    ),
+  },
+];
+
+function isValidHttpUrl(url: string) {
+  return /^https?:\/\/.+/i.test(url);
+}
+
 export default function Footer() {
   const [email, setEmail] = useState('');
   const [done, setDone] = useState(false);
@@ -23,48 +66,30 @@ export default function Footer() {
             sell what you no longer need — safely.
           </p>
           <div className="mt-4 flex items-center gap-2.5" aria-label="Social media">
-            <a
-              href="https://x.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="X"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-brand-100 transition-colors hover:border-amber-300/60 hover:bg-white/15 hover:text-white"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-              </svg>
-            </a>
-            <a
-              href="https://www.facebook.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Facebook"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-brand-100 transition-colors hover:border-amber-300/60 hover:bg-white/15 hover:text-white"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
-                <path d="M13.5 21v-7.5h2.55l.38-3H13.5V8.6c0-.87.24-1.46 1.49-1.46h1.59V4.46c-.28-.04-1.22-.12-2.32-.12-2.3 0-3.87 1.4-3.87 3.98V10.5H7.8v3h2.59V21h3.11z" />
-              </svg>
-            </a>
-            <a
-              href="https://www.instagram.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Instagram"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-brand-100 transition-colors hover:border-amber-300/60 hover:bg-white/15 hover:text-white"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className="h-4 w-4 fill-none stroke-current"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-              </svg>
-            </a>
+            {SOCIAL_ITEMS.map(({ name, url, icon }) =>
+              isValidHttpUrl(url) ? (
+                <a
+                  key={name}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={name}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-brand-100 transition-colors hover:border-amber-300/60 hover:bg-white/15 hover:text-white"
+                >
+                  {icon}
+                </a>
+              ) : (
+                <span
+                  key={name}
+                  role="img"
+                  aria-label={`${name} (profile URL not yet configured)`}
+                  title={`${name} profile URL not yet configured`}
+                  className="inline-flex h-9 w-9 cursor-default items-center justify-center rounded-full border border-white/15 bg-white/5 text-brand-100/70"
+                >
+                  {icon}
+                </span>
+              )
+            )}
           </div>
         </div>
 
