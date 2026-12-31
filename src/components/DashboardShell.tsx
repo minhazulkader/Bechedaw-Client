@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -22,12 +22,21 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { apiFetch, type Me } from '@/lib/api';
+import {
+  clearMeCache,
+  consumeRoleOrStatusChange,
+  fetchMe,
+  patchMeCache,
+  type Me,
+} from '@/lib/api';
 import { useSession } from '@/lib/auth-client';
-import { useRealtimeSync } from '@/lib/realtime';
+import { resetRealtimeForAuthChange, useRealtimeSync } from '@/lib/realtime';
 import { ErrorBox } from '@/components/ui';
 import { EASE_OUT } from '@/components/motion';
-import ProfileAvatar, { PROFILE_UPDATED_EVENT } from '@/components/ProfileAvatar';
+import ProfileAvatar, {
+  emitProfileUpdated,
+  PROFILE_UPDATED_EVENT,
+} from '@/components/ProfileAvatar';
 
 function iconFor(href: string) {
   if (href.endsWith('/notifications')) return Bell;
@@ -45,15 +54,61 @@ function iconFor(href: string) {
   return LayoutDashboard;
 }
 
+function hasMeChanged(prev: Me | null, next: Me): boolean {
+  if (!prev) return true;
+  return (
+    prev._id !== next._id ||
+    prev.role !== next.role ||
+    prev.sellerStatus !== next.sellerStatus ||
+    prev.banned !== next.banned ||
+    prev.name !== next.name ||
+    prev.email !== next.email ||
+    prev.image !== next.image ||
+    prev.phone !== next.phone ||
+    prev.address !== next.address ||
+    prev.businessName !== next.businessName ||
+    prev.businessDescription !== next.businessDescription
+  );
+}
+
 export function useMe(): { me: Me | null; loading: boolean; error: string } {
   const { data: session, isPending } = useSession();
-  const sessionUser = session?.user as { id?: string; _id?: string } | undefined;
+  const pathname = usePathname();
+  const sessionUser = session?.user as
+    | { id?: string; _id?: string; role?: string; sellerStatus?: string }
+    | undefined;
   const sessionUserId = sessionUser?.id || sessionUser?._id || null;
+  const sessionRole = sessionUser?.role;
+  const sessionSellerStatus = sessionUser?.sellerStatus;
 
   const [me, setMe] = useState<Me | null>(null);
   const [loadedForId, setLoadedForId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const applyFreshMe = useCallback(
+    (fresh: Me) => {
+      setMe((prev) => (hasMeChanged(prev, fresh) ? fresh : prev));
+      if (consumeRoleOrStatusChange(fresh, sessionRole, sessionSellerStatus)) {
+        emitProfileUpdated(fresh);
+        resetRealtimeForAuthChange();
+      }
+    },
+    [sessionRole, sessionSellerStatus]
+  );
+
+  const revalidateSilently = useCallback(
+    async (force = false) => {
+      if (!sessionUserId) return;
+      try {
+        const fresh = await fetchMe({ force });
+        applyFreshMe(fresh);
+      } catch {
+        // Keep currently mounted UI intact on transient background failures.
+      }
+    },
+    [sessionUserId, applyFreshMe]
+  );
 
   useEffect(() => {
     // Only show full-page loading before the initial session resolves.
@@ -65,6 +120,7 @@ export function useMe(): { me: Me | null; loading: boolean; error: string } {
 
     if (!sessionUserId) {
       if (!isPending) {
+        clearMeCache();
         setMe(null);
         setLoadedForId(null);
         setError('');
@@ -81,13 +137,16 @@ export function useMe(): { me: Me | null; loading: boolean; error: string } {
 
     let active = true;
     // Only enter loading state when switching accounts or on first load.
+    if (loadedForId && loadedForId !== sessionUserId) {
+      clearMeCache();
+    }
     setLoading(true);
     setError('');
     (async () => {
       try {
-        const j = await apiFetch('/users/me');
+        const fresh = await fetchMe({ force: Boolean(loadedForId && loadedForId !== sessionUserId) });
         if (active) {
-          setMe(j.data);
+          applyFreshMe(fresh);
           setLoadedForId(sessionUserId);
         }
       } catch (e) {
@@ -103,12 +162,31 @@ export function useMe(): { me: Me | null; loading: boolean; error: string } {
     return () => {
       active = false;
     };
-  }, [sessionUserId, isPending, loadedForId]);
+  }, [sessionUserId, isPending, loadedForId, applyFreshMe]);
+
+  // Silent revalidation on route changes without toggling loading state.
+  useEffect(() => {
+    if (!sessionUserId || loadedForId !== sessionUserId) return;
+    void revalidateSilently();
+  }, [pathname, sessionUserId, loadedForId, revalidateSilently]);
+
+  // Silent revalidation when returning to the tab (throttled & deduplicated via fetchMe).
+  useEffect(() => {
+    if (!sessionUserId || loadedForId !== sessionUserId) return;
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void revalidateSilently();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [sessionUserId, loadedForId, revalidateSilently]);
 
   useEffect(() => {
     const onProfileUpdated = (ev: Event) => {
       const detail = (ev as CustomEvent<Partial<Me>>).detail;
       if (detail) {
+        patchMeCache(detail);
         setMe((prev) => (prev ? { ...prev, ...detail } : prev));
       }
     };
@@ -118,12 +196,7 @@ export function useMe(): { me: Me | null; loading: boolean; error: string } {
 
   // Silently refresh role, sellerStatus, ban state, or profile updates when backend emits an event.
   useRealtimeSync(['user:updated', 'sellerApplication:updated'], () => {
-    if (!sessionUserId) return;
-    apiFetch('/users/me')
-      .then((j) => {
-        if (j?.data) setMe(j.data);
-      })
-      .catch(() => {});
+    void revalidateSilently(true);
   });
 
   return { me, loading, error };

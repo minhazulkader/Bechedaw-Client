@@ -16,9 +16,19 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useSession, signOut, clearTokenCache } from '@/lib/auth-client';
-import ProfileAvatar, { PROFILE_UPDATED_EVENT } from '@/components/ProfileAvatar';
+import ProfileAvatar, {
+  emitProfileUpdated,
+  PROFILE_UPDATED_EVENT,
+} from '@/components/ProfileAvatar';
 import { EASE_OUT } from '@/components/motion';
-import { apiFetch, type Me } from '@/lib/api';
+import {
+  apiFetch,
+  clearMeCache,
+  consumeRoleOrStatusChange,
+  fetchMe,
+  patchMeCache,
+  type Me,
+} from '@/lib/api';
 import { resetRealtimeForAuthChange, useRealtimeSync } from '@/lib/realtime';
 
 export default function Navbar() {
@@ -45,17 +55,71 @@ export default function Navbar() {
   useEffect(() => {
     const onProfileUpdated = (ev: Event) => {
       const detail = (ev as CustomEvent<Partial<Me>>).detail;
-      if (detail) setProfilePatch(detail);
+      if (detail) {
+        patchMeCache(detail);
+        setProfilePatch((prev) => (prev ? { ...prev, ...detail } : detail));
+      }
     };
     window.addEventListener(PROFILE_UPDATED_EVENT, onProfileUpdated);
     return () => window.removeEventListener(PROFILE_UPDATED_EVENT, onProfileUpdated);
   }, []);
 
+  const userId = user?.id || user?._id || null;
+  const userRole = user?.role;
+  const userSellerStatus = user?.sellerStatus;
+
   useEffect(() => {
     setProfilePatch(null);
-  }, [user?.id, user?._id]);
+    if (!userId) clearMeCache();
+  }, [userId]);
 
-  const userId = user?.id || user?._id || null;
+  const syncProfile = useCallback(
+    async (force = false) => {
+      if (!userId) return;
+      try {
+        const fresh = await fetchMe({ force });
+        setProfilePatch((prev) => {
+          if (
+            prev &&
+            prev.role === fresh.role &&
+            prev.sellerStatus === fresh.sellerStatus &&
+            prev.name === fresh.name &&
+            prev.image === fresh.image
+          ) {
+            return prev;
+          }
+          return {
+            ...(prev || {}),
+            name: fresh.name,
+            image: fresh.image,
+            role: fresh.role,
+            sellerStatus: fresh.sellerStatus,
+          };
+        });
+        if (consumeRoleOrStatusChange(fresh, userRole, userSellerStatus)) {
+          emitProfileUpdated(fresh);
+          resetRealtimeForAuthChange();
+        }
+      } catch {
+        // Keep current header UI stable on transient background fetch failures.
+      }
+    },
+    [userId, userRole, userSellerStatus]
+  );
+
+  // Sync authoritative role/sellerStatus on authenticated mount and throttled tab return.
+  useEffect(() => {
+    if (!userId) return;
+    void syncProfile();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void syncProfile();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [userId, syncProfile]);
+
   const loadUnread = useCallback(async () => {
     if (!userId) {
       setUnreadCount(0);
@@ -72,9 +136,17 @@ export default function Navbar() {
     void loadUnread();
   }, [loadUnread]);
 
-  useRealtimeSync(['notification:created', 'notification:updated'], () => {
-    if (userId) void loadUnread();
-  });
+  useRealtimeSync(
+    ['notification:created', 'notification:updated', 'user:updated', 'sellerApplication:updated'],
+    (ev) => {
+      if (!userId) return;
+      if (ev.type === 'user:updated' || ev.type === 'sellerApplication:updated') {
+        void syncProfile(true);
+      } else {
+        void loadUnread();
+      }
+    }
+  );
 
   // Close menus/search whenever route changes.
   useEffect(() => {
@@ -147,11 +219,13 @@ export default function Navbar() {
 
   const displayName = profilePatch?.name ?? user?.name;
   const displayImage = profilePatch && 'image' in profilePatch ? profilePatch.image : user?.image;
+  const displayRole = profilePatch?.role ?? user?.role;
+  const displaySellerStatus = profilePatch?.sellerStatus ?? user?.sellerStatus;
 
   const dash =
-    user?.role === 'admin'
+    displayRole === 'admin'
       ? '/dashboard/admin'
-      : user?.role === 'seller'
+      : displayRole === 'seller'
         ? '/dashboard/seller'
         : '/dashboard/user';
 
@@ -167,6 +241,7 @@ export default function Navbar() {
     setMenu(false);
     setOpen(false);
     clearTokenCache();
+    clearMeCache();
     setUnreadCount(0);
     resetRealtimeForAuthChange();
     try {
@@ -296,7 +371,9 @@ export default function Navbar() {
                 type="button"
                 onClick={() => {
                   setMobileSearchOpen(false);
-                  setMenu((v) => !v);
+                  const opening = !menu;
+                  setMenu(opening);
+                  if (opening) void syncProfile();
                 }}
                 aria-expanded={menu}
                 aria-haspopup="menu"
@@ -322,8 +399,8 @@ export default function Navbar() {
                     className="card absolute right-0 top-full z-50 mt-2 w-52 p-2 text-sm shadow-lg"
                   >
                     <p className="px-3 py-1.5 text-xs capitalize text-stone-400">
-                      {user.role === 'user' ? 'Buyer' : user.role}
-                      {user.role === 'seller' ? ` · ${user.sellerStatus || ''}` : ''}
+                      {displayRole === 'user' ? 'Buyer' : displayRole}
+                      {displayRole === 'seller' ? ` · ${displaySellerStatus || ''}` : ''}
                     </p>
                     <Link
                       role="menuitem"
@@ -333,7 +410,7 @@ export default function Navbar() {
                     >
                       Dashboard
                     </Link>
-                    {user.role === 'seller' && (
+                    {displayRole === 'seller' && (
                       <Link
                         role="menuitem"
                         href="/dashboard/seller/listings"
@@ -353,7 +430,7 @@ export default function Navbar() {
                     </Link>
                     <Link
                       role="menuitem"
-                      href={user.role === 'seller' ? '/dashboard/seller/profile' : '/dashboard/user/profile'}
+                      href={displayRole === 'seller' ? '/dashboard/seller/profile' : '/dashboard/user/profile'}
                       onClick={() => setMenu(false)}
                       className="block rounded-lg px-3 py-2 hover:bg-stone-100"
                     >
