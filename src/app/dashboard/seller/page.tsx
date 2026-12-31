@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -53,7 +53,7 @@ function MetricCard({
   tone?: string;
 }) {
   return (
-    <div className="card flex items-start justify-between gap-3 p-5 transition hover:border-brand-200 hover:shadow-md">
+    <div className="card flex h-full items-start justify-between gap-3 p-5 transition hover:border-brand-200 hover:shadow-md">
       <div className="min-w-0">
         <p className="text-sm font-medium text-stone-500">{label}</p>
         <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900">{value}</p>
@@ -69,14 +69,20 @@ function MetricCard({
 export default function SellerHome() {
   const [s, setS] = useState<S | null>(null);
   const [err, setErr] = useState('');
+  const reqIdRef = useRef(0);
 
   const load = useCallback(() => {
+    const reqId = ++reqIdRef.current;
     apiFetch('/dashboard/seller')
       .then((j) => {
+        if (reqId !== reqIdRef.current) return;
         setS(j.data);
         setErr('');
       })
-      .catch((e) => setErr((e as Error).message || 'Could not load seller stats.'));
+      .catch((e) => {
+        if (reqId !== reqIdRef.current) return;
+        setErr((e as Error).message || 'Could not load seller stats.');
+      });
   }, []);
 
   useEffect(() => {
@@ -105,7 +111,7 @@ export default function SellerHome() {
       {s ? (
         <>
           <StaggerGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Package}
                 label="Total Listings"
@@ -116,14 +122,14 @@ export default function SellerHome() {
                 }
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={CheckCircle2}
                 label="Active Listings"
                 value={<AnimatedNumber value={cnt('approved')} />}
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Clock}
                 label="Pending Review"
@@ -131,7 +137,7 @@ export default function SellerHome() {
                 tone="bg-amber-50 text-amber-700"
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={PackageX}
                 label="Sold Out"
@@ -139,14 +145,14 @@ export default function SellerHome() {
                 tone="bg-stone-100 text-stone-600"
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Wallet}
                 label="Revenue (Paid)"
                 value={<AnimatedNumber value={s.revenue} format={fmtBDT} />}
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={TrendingUp}
                 label="Units Sold"
@@ -154,7 +160,7 @@ export default function SellerHome() {
                 tone="bg-sky-50 text-sky-700"
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={ShoppingBag}
                 label="Orders Received"
@@ -162,7 +168,7 @@ export default function SellerHome() {
                 tone="bg-violet-50 text-violet-700"
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Truck}
                 label="Pending Shipments"

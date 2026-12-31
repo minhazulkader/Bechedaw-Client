@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
@@ -181,14 +181,18 @@ export function AnimatedNumber({
 }) {
   const reduced = useReducedMotion();
   const [display, setDisplay] = useState(value);
+  const prevRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (reduced || !Number.isFinite(value)) {
+      prevRef.current = value;
       setDisplay(value);
       return;
     }
-    const start = 0;
-    const duration = 450;
+    const start = prevRef.current ?? 0;
+    if (start === value && prevRef.current !== null) return;
+    prevRef.current = value;
+    const duration = 420;
     let raf = 0;
     const t0 = performance.now();
     const tick = (now: number) => {

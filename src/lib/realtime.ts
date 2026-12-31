@@ -51,9 +51,11 @@ let currentUserKey: string | null = null;
 let desiredAuthenticated = false;
 let desiredUserKey: string | null = null;
 let hasEverConnected = false;
+let streamConnected = false;
 let lastSeq = 0;
 let bc: BroadcastChannel | null = null;
 let onlineBound = false;
+let lastFallbackReconcileAt = 0;
 
 function ensureBroadcastChannel() {
   if (typeof window === 'undefined' || bc || typeof BroadcastChannel === 'undefined') return;
@@ -128,6 +130,7 @@ function clearReconnect() {
 
 function teardownStream() {
   clearReconnect();
+  streamConnected = false;
   if (activeAbort) {
     const ctrl = activeAbort;
     activeAbort = null;
@@ -202,6 +205,7 @@ async function connectStream() {
     // Connected cleanly: reset backoff & emit reconnect signal if recovering from a drop.
     const isReconnect = hasEverConnected;
     hasEverConnected = true;
+    streamConnected = true;
     attempt = 0;
     lastSeq = 0;
 
@@ -243,6 +247,7 @@ async function connectStream() {
 
     // Stream ended unexpectedly; reconnect cleanly.
     if (!controller.signal.aborted && activeAbort === controller) {
+      streamConnected = false;
       activeAbort = null;
       currentMode = 'none';
       currentUserKey = null;
@@ -250,6 +255,7 @@ async function connectStream() {
     }
   } catch {
     if (!controller.signal.aborted && activeAbort === controller) {
+      streamConnected = false;
       activeAbort = null;
       currentMode = 'none';
       currentUserKey = null;
@@ -261,10 +267,25 @@ async function connectStream() {
 function handleOnline() {
   if (listeners.size === 0) return;
   attempt = 0;
-  if (!activeAbort) {
+  if (!activeAbort || !streamConnected) {
     void connectStream();
   } else {
     notifyListeners({ type: 'sync:reconnect', at: Date.now() }, false);
+  }
+}
+
+// Safe fallback when SSE is unavailable/disconnected: silently reconcile on tab return without flickering healthy streams.
+function handleVisibilityFallback() {
+  if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+  if (listeners.size === 0 || streamConnected) return;
+  attempt = 0;
+  if (!activeAbort) {
+    void connectStream();
+  }
+  const now = Date.now();
+  if (now - lastFallbackReconcileAt >= 10000) {
+    lastFallbackReconcileAt = now;
+    notifyListeners({ type: 'sync:reconnect', at: now }, false);
   }
 }
 
@@ -316,6 +337,7 @@ export function useRealtimeSync(
     if (!onlineBound && typeof window !== 'undefined') {
       onlineBound = true;
       window.addEventListener('online', handleOnline);
+      document.addEventListener('visibilitychange', handleVisibilityFallback);
     }
 
     if (stopTimer) {

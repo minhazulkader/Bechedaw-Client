@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Clock,
   Package,
@@ -44,16 +44,16 @@ function MetricCard({
   tone?: string;
 }) {
   return (
-    <div className="card flex items-start justify-between gap-2.5 p-4 transition hover:border-brand-200 hover:shadow-md sm:p-5">
+    <div className="card flex h-full items-start justify-between gap-3 p-5 transition hover:border-brand-200 hover:shadow-md">
       <div className="min-w-0">
-        <p className="truncate text-xs font-medium text-stone-500 sm:text-sm">{label}</p>
-        <p className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+        <p className="truncate text-sm font-medium text-stone-500">{label}</p>
+        <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900">
           {value}
         </p>
-        {sub && <p className="mt-0.5 text-xs text-stone-400">{sub}</p>}
+        {sub && <p className="mt-1 text-xs text-stone-400">{sub}</p>}
       </div>
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone}`}>
-        <Icon size={17} />
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+        <Icon size={18} />
       </span>
     </div>
   );
@@ -101,14 +101,20 @@ function Bars({
 export default function AdminHome() {
   const [s, setS] = useState<S | null>(null);
   const [err, setErr] = useState('');
+  const reqIdRef = useRef(0);
 
   const load = useCallback(() => {
+    const reqId = ++reqIdRef.current;
     apiFetch('/dashboard/admin')
       .then((j) => {
+        if (reqId !== reqIdRef.current) return;
         setS(j.data);
         setErr('');
       })
-      .catch((e) => setErr((e as Error).message || 'Could not load admin analytics.'));
+      .catch((e) => {
+        if (reqId !== reqIdRef.current) return;
+        setErr((e as Error).message || 'Could not load admin analytics.');
+      });
   }, []);
 
   useEffect(() => {
@@ -131,14 +137,14 @@ export default function AdminHome() {
       {s ? (
         <>
           <StaggerGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Users}
                 label="Total Users"
                 value={<AnimatedNumber value={s.totalUsers} />}
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Store}
                 label="Sellers"
@@ -147,7 +153,7 @@ export default function AdminHome() {
                 tone="bg-sky-50 text-sky-700"
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Clock}
                 label="Pending Applications"
@@ -155,7 +161,7 @@ export default function AdminHome() {
                 tone="bg-amber-50 text-amber-700"
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Package}
                 label="Total Listings"
@@ -163,7 +169,7 @@ export default function AdminHome() {
                 tone="bg-violet-50 text-violet-700"
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={ShoppingBag}
                 label="Orders"
@@ -171,7 +177,7 @@ export default function AdminHome() {
                 tone="bg-stone-100 text-stone-700"
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Wallet}
                 label="Verified Revenue"

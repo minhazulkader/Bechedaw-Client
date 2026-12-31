@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, Download, MapPin, PackageCheck, RotateCcw } from 'lucide-react';
+import { Download, MapPin, PackageCheck, RotateCcw } from 'lucide-react';
 import Shell, { sellerLinks } from '@/components/DashboardShell';
+import OrderTrackingTimeline from '@/components/OrderTrackingTimeline';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
 import { openOrderInvoice } from '@/lib/invoice';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
@@ -106,9 +107,6 @@ export default function Purchases() {
     if (!ok) toast('Please allow pop-ups to open and print your invoice.', false);
   }
 
-  const steps = ['pending', 'confirmed', 'shipped', 'delivered'];
-  const idx = (s: string) => steps.indexOf(s);
-
   return (
     <Shell
       title="My Purchases"
@@ -147,26 +145,7 @@ export default function Purchases() {
                 <span className="badge bg-orange-100 text-orange-800">refund requested</span>
               )}
             </div>
-            {o.orderStatus !== 'cancelled' && (
-              <div className="mt-4 grid grid-cols-4 gap-1.5" aria-label="Order progress">
-                {steps.map((s, i) => {
-                  const done = i <= idx(o.orderStatus);
-                  return (
-                    <span
-                      key={s}
-                      className={`flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-semibold capitalize ${
-                        done
-                          ? 'bg-brand-700 text-white'
-                          : 'bg-stone-100 text-stone-500'
-                      }`}
-                    >
-                      {done && <Check size={11} className="hidden sm:inline" />}
-                      <span className="truncate">{s}</span>
-                    </span>
-                  );
-                })}
-              </div>
-            )}
+            <OrderTrackingTimeline status={o.orderStatus} />
             <p className="mt-3 flex items-center gap-1.5 text-sm text-stone-500">
               <MapPin size={14} className="shrink-0 text-stone-400" />
               <span>Ship to: {o.shippingAddress}</span>

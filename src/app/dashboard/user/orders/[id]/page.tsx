@@ -3,15 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, Check, Download, PackageCheck, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Download, PackageCheck, RotateCcw } from 'lucide-react';
 import Shell, { userLinks } from '@/components/DashboardShell';
+import OrderTrackingTimeline from '@/components/OrderTrackingTimeline';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
 import { openOrderInvoice } from '@/lib/invoice';
 import { useToast } from '@/components/toast';
 import { Badge, ErrorBox } from '@/components/ui';
 import { useRealtimeSync } from '@/lib/realtime';
-
-const STEPS = ['pending', 'confirmed', 'shipped', 'delivered'];
 
 export default function OrderDetail() {
   const { id } = useParams() as { id: string };
@@ -73,8 +72,6 @@ export default function OrderDetail() {
     if (!ok) toast('Please allow pop-ups to open and print your invoice.', false);
   }
 
-  const idx = o ? STEPS.indexOf(o.orderStatus) : -1;
-
   return (
     <Shell
       title="Order Details"
@@ -118,24 +115,7 @@ export default function OrderDetail() {
             )}
           </div>
 
-          {o.orderStatus !== 'cancelled' && (
-            <div className="mt-4 grid grid-cols-4 gap-1.5" aria-label="Order progress">
-              {STEPS.map((s, i) => {
-                const done = i <= idx;
-                return (
-                  <div
-                    key={s}
-                    className={`flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-semibold capitalize ${
-                      done ? 'bg-brand-700 text-white' : 'bg-stone-100 text-stone-500'
-                    }`}
-                  >
-                    {done && <Check size={11} className="hidden sm:inline" />}
-                    <span className="truncate">{s}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <OrderTrackingTimeline status={o.orderStatus} />
 
           <dl className="mt-5 grid gap-4 rounded-xl bg-stone-50 p-4 text-sm sm:grid-cols-2">
             <div>

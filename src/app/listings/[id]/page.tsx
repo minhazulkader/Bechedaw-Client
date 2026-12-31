@@ -226,13 +226,15 @@ export default function Detail() {
     };
   }, [currentUserId, l?._id]);
 
-  // Live sync stock/status/price/reviews when Seller/Admin edits or another Buyer purchases.
+  // Live sync stock/status/price/reviews when Seller/Admin edits, another Buyer purchases, or SSE reconnects.
   useRealtimeSync(['listing:public', 'review:public'], (ev) => {
     const idStr = l?._id;
     if (!idStr) return;
+    const isReconnect = ev.type === 'sync:reconnect';
     if (
-      ev.type === 'listing:public' &&
-      (!ev.entityId || ev.entityId === idStr || (ev.slug && ev.slug === l?.slug))
+      isReconnect ||
+      (ev.type === 'listing:public' &&
+        (!ev.entityId || ev.entityId === idStr || (ev.slug && ev.slug === l?.slug)))
     ) {
       apiFetch(`/listings/${encodeURIComponent(idStr)}?refresh=1`, {}, Boolean(currentUserId))
         .then((j) => {
@@ -240,7 +242,10 @@ export default function Detail() {
         })
         .catch(() => {});
     }
-    if (ev.type === 'review:public' && (!ev.listingId || ev.listingId === idStr)) {
+    if (
+      isReconnect ||
+      (ev.type === 'review:public' && (!ev.listingId || ev.listingId === idStr))
+    ) {
       apiFetch(`/reviews/listing/${idStr}`, {}, false)
         .then((rj) => {
           if (Array.isArray(rj?.data)) setReviews(rj.data);

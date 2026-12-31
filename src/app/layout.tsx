@@ -2,7 +2,6 @@ import './globals.css';
 import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import Navbar from '@/components/Navbar';
-import MobileBottomNav from '@/components/MobileBottomNav';
 import Footer from '@/components/Footer';
 import Assistant from '@/components/Assistant';
 import { ToastProvider } from '@/components/toast';
@@ -56,10 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <ToastProvider>
             <Navbar />
             <main className="min-h-[70vh]">{children}</main>
-            <div className="pb-16 md:pb-0">
-              <Footer />
-            </div>
-            <MobileBottomNav />
+            <Footer />
             <Assistant />
           </ToastProvider>
         </MotionProvider>

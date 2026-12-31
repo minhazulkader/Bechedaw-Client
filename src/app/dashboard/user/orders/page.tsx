@@ -3,8 +3,10 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Check, Download, MapPin, PackageCheck, Phone, RotateCcw } from 'lucide-react';
+import { Download, MapPin, PackageCheck, Phone, RotateCcw } from 'lucide-react';
 import Shell, { userLinks } from '@/components/DashboardShell';
+import OrderTrackingTimeline from '@/components/OrderTrackingTimeline';
+import PaymentVerificationCard from '@/components/PaymentVerificationCard';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
 import { openOrderInvoice } from '@/lib/invoice';
 import { useToast } from '@/components/toast';
@@ -26,73 +28,16 @@ type O = {
   seller?: { name?: string; businessName?: string; email?: string };
 };
 
-const STEPS = ['pending', 'confirmed', 'shipped', 'delivered'];
-const VERIFIED_SESSIONS_KEY = 'verified_sessions';
-
-function getVerifiedSessions(): string[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = sessionStorage.getItem(VERIFIED_SESSIONS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function markSessionVerified(sid: string) {
-  if (typeof window === 'undefined') return;
-  const next = Array.from(new Set([...getVerifiedSessions(), sid])).slice(-20);
-  sessionStorage.setItem(VERIFIED_SESSIONS_KEY, JSON.stringify(next));
-}
-
-function unmarkSessionVerified(sid: string) {
-  if (typeof window === 'undefined') return;
-  const next = getVerifiedSessions().filter((v) => v !== sid);
-  sessionStorage.setItem(VERIFIED_SESSIONS_KEY, JSON.stringify(next));
-}
-
-function OrderTimeline({ status }: { status: string }) {
-  const idx = STEPS.indexOf(status);
-  if (status === 'cancelled') {
-    return (
-      <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
-        Order cancelled
-      </p>
-    );
-  }
-  return (
-    <div className="mt-4 grid grid-cols-4 gap-1.5" aria-label="Order progress">
-      {STEPS.map((s, i) => {
-        const done = i <= idx;
-        return (
-          <div
-            key={s}
-            className={`flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-semibold capitalize transition-colors ${
-              done ? 'bg-brand-700 text-white' : 'bg-stone-100 text-stone-500'
-            }`}
-          >
-            {done && <Check size={11} className="hidden sm:inline" />}
-            <span className="truncate">{s}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 function Inner() {
   const toast = useToast();
   const sp = useSearchParams();
+  const sessionId = sp.get('session_id');
+  const paymentFlag = sp.get('payment');
+
   const [orders, setOrders] = useState<O[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [reviews, setReviews] = useState<Record<string, { rating: number; comment: string }>>({});
-  const verifyingRef = useRef<Set<string>>(new Set());
-  const [verifyErr, setVerifyErr] = useState('');
-  const [sidState, setSidState] = useState(() =>
-    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('session_id') || '' : ''
-  );
 
   const hasLoadedRef = useRef(false);
   const reqIdRef = useRef(0);
@@ -125,37 +70,10 @@ function Inner() {
     void load(true);
   });
 
-  async function doVerify(sid: string) {
-    if (!sid || verifyingRef.current.has(sid)) return;
-    verifyingRef.current.add(sid);
-    try {
-      await apiFetch('/payments/checkout-verify', {
-        method: 'POST',
-        body: JSON.stringify({ sessionId: sid }),
-      });
-      markSessionVerified(sid);
-      setVerifyErr('');
-      broadcastLocalSync('order:updated', { action: 'paid' });
-      toast('Payment verified! Order confirmed.');
-      void load(true);
-    } catch (e) {
-      unmarkSessionVerified(sid);
-      setVerifyErr((e as Error).message);
-      toast((e as Error).message, false);
-    } finally {
-      verifyingRef.current.delete(sid);
-    }
-  }
-
-  useEffect(() => {
-    const sid = sp.get('session_id');
-    if (!sid) return;
-    setSidState(sid);
-    setVerifyErr('');
-    if (!getVerifiedSessions().includes(sid) && !verifyingRef.current.has(sid)) {
-      void doVerify(sid);
-    }
-  }, [sp]);
+  const handlePaymentVerified = useCallback(() => {
+    toast('Payment verified! Order confirmed.');
+    void load(true);
+  }, [load, toast]);
 
   async function act(id: string, body: object) {
     try {
@@ -205,27 +123,15 @@ function Inner() {
   return (
     <Shell
       title="My Orders"
-      description="View order progress, download invoices, confirm deliveries, and leave reviews."
+      description="Track live order progress, download invoices, confirm deliveries, and leave reviews."
       links={userLinks}
       guard={() => true}
     >
-      {verifyErr && (
-        <div className="card mb-5 flex flex-wrap items-center justify-between gap-3 border-amber-300 bg-amber-50/70 p-4">
-          <p className="text-sm text-amber-900">
-            Payment verification could not complete: {verifyErr}. Your payment is not marked paid
-            yet — you can safely retry (verification is idempotent).
-          </p>
-          <button
-            className="btn-primary btn-sm"
-            onClick={() => {
-              const targetSid = sp.get('session_id') || sidState;
-              if (targetSid) void doVerify(targetSid);
-            }}
-          >
-            Retry verification
-          </button>
-        </div>
-      )}
+      <PaymentVerificationCard
+        sessionId={sessionId}
+        paymentFlag={paymentFlag}
+        onVerified={handlePaymentVerified}
+      />
 
       {err && (
         <div className="mb-4">
@@ -236,7 +142,7 @@ function Inner() {
       {loading ? (
         <div className="space-y-4">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="card h-36 animate-pulse bg-stone-100" />
+            <div key={i} className="card h-44 animate-pulse bg-stone-100" />
           ))}
         </div>
       ) : !orders.length ? (
@@ -245,7 +151,7 @@ function Inner() {
         <StaggerGroup className="space-y-4">
           {orders.map((o) => (
             <StaggerItem key={o._id}>
-              <div className="card p-5 transition-all duration-200 hover:border-brand-200 hover:shadow-md">
+              <article className="card p-5 transition-all duration-200 hover:border-brand-200 hover:shadow-md">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3.5">
                     {o.listing?.images?.[0] && (
@@ -256,7 +162,7 @@ function Inner() {
                       />
                     )}
                     <div className="min-w-0">
-                      <p className="font-bold text-slate-900">{o.listing?.title || 'Order'}</p>
+                      <h2 className="font-bold text-slate-900">{o.listing?.title || 'Order'}</h2>
                       <p className="mt-0.5 text-xs text-stone-400">
                         Order <span className="font-mono">{o._id.slice(-8)}</span> •{' '}
                         {fmtDate(o.createdAt)} • Seller:{' '}
@@ -275,7 +181,7 @@ function Inner() {
                   )}
                 </div>
 
-                <OrderTimeline status={o.orderStatus} />
+                <OrderTrackingTimeline status={o.orderStatus} />
 
                 <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-stone-500">
                   <p className="flex min-w-0 items-center gap-1.5">
@@ -340,7 +246,7 @@ function Inner() {
                         ))}
                       </select>
                       <input
-                        className="input min-w-[200px] flex-1"
+                        className="input min-w-[180px] flex-1"
                         placeholder="Share your experience with this item…"
                         value={reviews[o._id]?.comment || ''}
                         onChange={(e) =>
@@ -359,7 +265,7 @@ function Inner() {
                     </div>
                   </div>
                 )}
-              </div>
+              </article>
             </StaggerItem>
           ))}
         </StaggerGroup>

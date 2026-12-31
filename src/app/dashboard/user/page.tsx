@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Heart, ShoppingBag, Wallet } from 'lucide-react';
 import Shell, { userLinks } from '@/components/DashboardShell';
@@ -36,7 +36,7 @@ function MetricCard({
   tone?: string;
 }) {
   return (
-    <div className="card flex items-start justify-between gap-3 p-5 transition hover:border-brand-200 hover:shadow-md">
+    <div className="card flex h-full items-start justify-between gap-3 p-5 transition hover:border-brand-200 hover:shadow-md">
       <div className="min-w-0">
         <p className="text-sm font-medium text-stone-500">{label}</p>
         <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900">{value}</p>
@@ -51,14 +51,20 @@ function MetricCard({
 export default function UserHome() {
   const [s, setS] = useState<S | null>(null);
   const [err, setErr] = useState('');
+  const reqIdRef = useRef(0);
 
   const load = useCallback(() => {
+    const reqId = ++reqIdRef.current;
     apiFetch('/dashboard/user')
       .then((j) => {
+        if (reqId !== reqIdRef.current) return;
         setS(j.data);
         setErr('');
       })
-      .catch((e) => setErr((e as Error).message || 'Could not load dashboard stats.'));
+      .catch((e) => {
+        if (reqId !== reqIdRef.current) return;
+        setErr((e as Error).message || 'Could not load dashboard stats.');
+      });
   }, []);
 
   useEffect(() => {
@@ -83,14 +89,14 @@ export default function UserHome() {
       {s ? (
         <>
           <StaggerGroup className="grid gap-4 sm:grid-cols-3">
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={ShoppingBag}
                 label="Total Orders"
                 value={<AnimatedNumber value={s.totalOrders} />}
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Wallet}
                 label="Total Spent"
@@ -98,7 +104,7 @@ export default function UserHome() {
                 tone="bg-amber-50 text-amber-700"
               />
             </StaggerItem>
-            <StaggerItem>
+            <StaggerItem className="h-full">
               <MetricCard
                 icon={Heart}
                 label="Wishlist Items"

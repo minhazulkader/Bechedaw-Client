@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Eye, Search, X } from 'lucide-react';
 import Shell, { adminLinks } from '@/components/DashboardShell';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import OrderTrackingTimeline from '@/components/OrderTrackingTimeline';
 import { apiFetch, fmtBDT, fmtDate } from '@/lib/api';
 import { openOrderInvoice } from '@/lib/invoice';
 import { Badge, Empty, ErrorBox } from '@/components/ui';
 import { useToast } from '@/components/toast';
+import { StaggerGroup, StaggerItem } from '@/components/motion';
 import { broadcastLocalSync, useRealtimeSync } from '@/lib/realtime';
 
 export default function AdminOrders() {
@@ -212,41 +214,42 @@ export default function AdminOrders() {
           ))}
         </div>
       ) : items.length ? (
-        items.map((o) => (
-          <div
-            key={o._id}
-            className="card mb-3 flex flex-wrap items-center justify-between gap-3 p-4"
-          >
-            <div className="min-w-0">
-              <p className="font-semibold text-slate-900">{o.listing?.title || 'Order'}</p>
-              <p className="font-mono text-xs text-stone-400">
-                Order {String(o._id).slice(-8)} • Buyer {o.buyer?.name} • Seller{' '}
-                {o.seller?.businessName || o.seller?.name} • {fmtDate(o.createdAt)}
-              </p>
-              <p className="mt-1 text-xs text-stone-400">Ship to: {o.shippingAddress || '—'}</p>
-            </div>
-            <p className="font-bold text-brand-700">{fmtBDT(o.amount)}</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge>{o.orderStatus}</Badge>
-              <Badge>{o.paymentStatus}</Badge>
-              <button
-                type="button"
-                className="btn-outline btn-sm"
-                onClick={() => void openDetails(o)}
-              >
-                <Eye size={14} /> Details
-              </button>
-              {o.refundRequested && (
-                <>
-                  <span className="badge bg-orange-100 text-orange-800">refund requested</span>
-                  <button className="btn-ghost btn-sm" onClick={() => setRefundTarget(o)}>
-                    Handle Refund
+        <StaggerGroup className="space-y-3">
+          {items.map((o) => (
+            <StaggerItem key={o._id}>
+              <div className="card flex flex-wrap items-center justify-between gap-3 p-4 transition-colors hover:border-brand-200">
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-900">{o.listing?.title || 'Order'}</p>
+                  <p className="font-mono text-xs text-stone-400">
+                    Order {String(o._id).slice(-8)} • Buyer {o.buyer?.name} • Seller{' '}
+                    {o.seller?.businessName || o.seller?.name} • {fmtDate(o.createdAt)}
+                  </p>
+                  <p className="mt-1 text-xs text-stone-400">Ship to: {o.shippingAddress || '—'}</p>
+                </div>
+                <p className="font-bold text-brand-700">{fmtBDT(o.amount)}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge>{o.orderStatus}</Badge>
+                  <Badge>{o.paymentStatus}</Badge>
+                  <button
+                    type="button"
+                    className="btn-outline btn-sm"
+                    onClick={() => void openDetails(o)}
+                  >
+                    <Eye size={14} /> Details
                   </button>
-                </>
-              )}
-            </div>
-          </div>
-        ))
+                  {o.refundRequested && (
+                    <>
+                      <span className="badge bg-orange-100 text-orange-800">refund requested</span>
+                      <button className="btn-ghost btn-sm" onClick={() => setRefundTarget(o)}>
+                        Handle Refund
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </StaggerItem>
+          ))}
+        </StaggerGroup>
       ) : (
         <Empty msg="No orders match." />
       )}
@@ -313,6 +316,8 @@ export default function AdminOrders() {
               </div>
               <p className="text-xl font-extrabold text-brand-700">{fmtBDT(detailOrder.amount)}</p>
             </div>
+
+            <OrderTrackingTimeline status={detailOrder.orderStatus} />
 
             <dl className="mt-4 grid gap-3 rounded-xl bg-stone-50 p-4 text-sm sm:grid-cols-2">
               <div>

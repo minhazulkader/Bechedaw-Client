@@ -156,6 +156,8 @@ export default function Shell({
 
   useEffect(() => {
     if (!drawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setDrawerOpen(false);
@@ -163,7 +165,10 @@ export default function Shell({
       }
     };
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [drawerOpen]);
 
   useEffect(() => {
@@ -304,7 +309,7 @@ export default function Shell({
               exit={{ x: '-100%' }}
               transition={{ duration: 0.22, ease: EASE_OUT }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full max-w-[290px] flex-col overflow-y-auto border-r border-stone-200 bg-white p-5 pb-24 shadow-2xl md:pb-6"
+              className="flex h-full w-full max-w-[290px] flex-col overflow-y-auto border-r border-stone-200 bg-white p-5 pb-8 shadow-2xl"
             >
               <div className="flex items-start justify-between gap-2 border-b border-stone-100 pb-4">
                 <div className="flex min-w-0 items-center gap-3">
