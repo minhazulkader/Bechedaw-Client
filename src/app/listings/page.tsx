@@ -139,7 +139,7 @@ function Browse() {
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
             aria-expanded={filtersOpen}
-            className="btn-outline btn-sm lg:hidden"
+            className="btn-outline btn-sm cursor-pointer disabled:cursor-not-allowed lg:hidden"
           >
             <SlidersHorizontal size={15} />
             Filters{activeFilters.length ? ` (${activeFilters.length})` : ''}
@@ -147,14 +147,14 @@ function Browse() {
 
           <select
             aria-label="Sort listings"
-            className="input !w-auto min-h-[38px] !py-1.5 text-xs sm:text-sm"
+            className="input browse-select !w-auto min-h-[38px] cursor-pointer !py-1.5 text-xs disabled:cursor-not-allowed sm:text-sm"
             value={val('sort') || 'newest'}
             onChange={(e) => updateParams({ sort: e.target.value })}
           >
-            <option value="newest">Newest first</option>
-            <option value="price-asc">Price: Low to High</option>
-            <option value="price-desc">Price: High to Low</option>
-            <option value="popular">Most popular</option>
+            <option value="newest" className="cursor-pointer disabled:cursor-not-allowed">Newest first</option>
+            <option value="price-asc" className="cursor-pointer disabled:cursor-not-allowed">Price: Low to High</option>
+            <option value="price-desc" className="cursor-pointer disabled:cursor-not-allowed">Price: High to Low</option>
+            <option value="popular" className="cursor-pointer disabled:cursor-not-allowed">Most popular</option>
           </select>
         </div>
       </div>
@@ -186,28 +186,28 @@ function Browse() {
           </div>
           <select
             aria-label="Filter by category"
-            className="input"
+            className="input browse-select cursor-pointer disabled:cursor-not-allowed"
             value={val('category')}
             onChange={(e) => updateParams({ category: e.target.value })}
           >
-            <option value="">All categories</option>
+            <option value="" className="cursor-pointer disabled:cursor-not-allowed">All categories</option>
             {cats.map((c) => (
-              <option key={c._id} value={c._id}>
+              <option key={c._id} value={c._id} className="cursor-pointer disabled:cursor-not-allowed">
                 {c.icon} {c.name}
               </option>
             ))}
           </select>
           <select
             aria-label="Filter by condition"
-            className="input"
+            className="input browse-select cursor-pointer disabled:cursor-not-allowed"
             value={val('condition')}
             onChange={(e) => updateParams({ condition: e.target.value })}
           >
-            <option value="">All conditions</option>
-            <option value="new">New</option>
-            <option value="like-new">Like-new</option>
-            <option value="used">Used</option>
-            <option value="refurbished">Refurbished</option>
+            <option value="" className="cursor-pointer disabled:cursor-not-allowed">All conditions</option>
+            <option value="new" className="cursor-pointer disabled:cursor-not-allowed">New</option>
+            <option value="like-new" className="cursor-pointer disabled:cursor-not-allowed">Like-new</option>
+            <option value="used" className="cursor-pointer disabled:cursor-not-allowed">Used</option>
+            <option value="refurbished" className="cursor-pointer disabled:cursor-not-allowed">Refurbished</option>
           </select>
           <input
             className="input"
@@ -238,7 +238,7 @@ function Browse() {
           {activeFilters.length > 0 && (
             <button
               type="button"
-              className="btn-ghost btn-sm"
+              className="btn-ghost btn-sm cursor-pointer disabled:cursor-not-allowed"
               onClick={() => {
                 setFiltersOpen(false);
                 r.push('/listings');
@@ -247,7 +247,7 @@ function Browse() {
               Reset all
             </button>
           )}
-          <button type="submit" className="btn-primary btn-sm">
+          <button type="submit" className="btn-primary btn-sm cursor-pointer disabled:cursor-not-allowed">
             Apply filters
           </button>
         </div>
@@ -262,7 +262,7 @@ function Browse() {
               key={f.key}
               type="button"
               onClick={() => updateParams({ [f.key]: '' })}
-              className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold capitalize text-brand-800 transition hover:bg-brand-100"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold capitalize text-brand-800 transition hover:bg-brand-100 disabled:cursor-not-allowed"
             >
               {f.label}
               <X size={12} aria-hidden="true" />
@@ -271,7 +271,7 @@ function Browse() {
           <button
             type="button"
             onClick={() => r.push('/listings')}
-            className="text-xs font-semibold text-stone-500 underline-offset-2 hover:text-slate-800 hover:underline"
+            className="cursor-pointer text-xs font-semibold text-stone-500 underline-offset-2 hover:text-slate-800 hover:underline disabled:cursor-not-allowed"
           >
             Clear all
           </button>
@@ -341,7 +341,7 @@ function Browse() {
             type="button"
             disabled={currentPage <= 1}
             onClick={() => updateParams({ page: String(currentPage - 1) })}
-            className="btn-ghost btn-sm"
+            className="btn-ghost btn-sm cursor-pointer disabled:cursor-not-allowed"
           >
             <ChevronLeft size={16} /> Prev
           </button>
@@ -353,7 +353,7 @@ function Browse() {
                 type="button"
                 aria-current={currentPage === pNum ? 'page' : undefined}
                 onClick={() => updateParams({ page: String(pNum) })}
-                className={`min-h-[38px] min-w-[38px] rounded-full px-3 text-sm font-semibold transition ${
+                className={`min-h-[38px] min-w-[38px] cursor-pointer rounded-full px-3 text-sm font-semibold transition disabled:cursor-not-allowed ${
                   currentPage === pNum
                     ? 'bg-brand-700 text-white shadow-sm'
                     : 'border border-stone-200 bg-white text-slate-700 hover:border-brand-300'
@@ -367,7 +367,7 @@ function Browse() {
             type="button"
             disabled={currentPage >= totalPages}
             onClick={() => updateParams({ page: String(currentPage + 1) })}
-            className="btn-ghost btn-sm"
+            className="btn-ghost btn-sm cursor-pointer disabled:cursor-not-allowed"
           >
             Next <ChevronRight size={16} />
           </button>
