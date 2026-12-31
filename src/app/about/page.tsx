@@ -166,48 +166,130 @@ export default function About() {
       </div>
 
       {/* 1. Our Story */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12">
-        <div className="grid items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
-          <RevealSection className="lg:col-span-5">
-            <div className="flex h-full flex-col justify-between rounded-2xl border border-brand-900/10 bg-brand-950 p-6 text-white sm:p-7">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                  Name &amp; Meaning
-                </span>
-                <p className="mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                  &ldquo;Bechedaw&rdquo;
-                </p>
-                <p className="mt-1.5 text-sm font-medium text-brand-100/85">
-                  Inspired by the Bangla word for &ldquo;sold&rdquo;.
-                </p>
-              </div>
-              <p className="mt-6 border-t border-white/15 pt-4 text-sm leading-relaxed text-brand-100/90">
-                &ldquo;Every listing reviewed. Every seller vetted. Every payment verified.&rdquo;
-              </p>
-            </div>
-          </RevealSection>
-
-          <RevealSection delay={0.06} className="flex flex-col justify-center lg:col-span-7">
+      <section aria-labelledby="our-story-heading" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
+          {/* Story Narrative */}
+          <RevealSection className="min-w-0 lg:col-span-7">
             <span className="section-eyebrow w-fit">Our Story</span>
-            <h2 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            <h2
+              id="our-story-heading"
+              className="mt-4 max-w-2xl text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-3xl"
+            >
               Making local online trade more structured and dependable
             </h2>
-            <div className="mt-3 space-y-3.5 text-sm leading-relaxed text-stone-600 sm:text-base">
-              <p>
+
+            <div className="mt-5 max-w-2xl space-y-4 leading-relaxed">
+              <p className="text-base font-medium text-slate-700 sm:text-[17px]">
                 Buying or selling online within a community often comes with avoidable friction:
                 unverified sellers, rushed listings with missing details, and uncertainty around
                 sending money off-platform.
               </p>
-              <p>
+              <p className="text-sm text-stone-600 sm:text-base">
                 Bechedaw was built to replace that guesswork with a straightforward marketplace
                 workflow. Seller applications go through admin review before anyone can list, and
                 every submitted item stays pending until it is moderated for quality and accuracy.
               </p>
-              <p>
+              <p className="text-sm text-stone-600 sm:text-base">
                 From browsing everyday essentials and pre-loved finds in BDT to tracking orders,
                 downloading printable invoices, and leaving delivered-order reviews, every part of
                 the platform is designed to keep both buyers and sellers informed.
               </p>
+            </div>
+
+            <div className="mt-7 grid gap-3 border-t border-stone-200/90 pt-6 sm:grid-cols-3">
+              {[
+                { icon: ShieldCheck, label: 'Every listing reviewed' },
+                { icon: UserCheck, label: 'Every seller vetted' },
+                { icon: Wallet, label: 'Every payment verified' },
+              ].map(({ icon: Icon, label }) => (
+                <div
+                  key={label}
+                  className="flex items-center gap-2.5 rounded-xl border border-stone-200/80 bg-white px-3.5 py-2.5 shadow-sm"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                    <Icon size={16} aria-hidden="true" />
+                  </span>
+                  <span className="text-xs font-semibold leading-snug text-slate-800">
+                    {label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </RevealSection>
+
+          {/* Editorial Brand & Workflow Visual */}
+          <RevealSection delay={0.08} className="min-w-0 lg:col-span-5">
+            <div className="relative overflow-hidden rounded-3xl border border-brand-900/15 bg-gradient-to-br from-brand-950 via-brand-900 to-emerald-950 p-6 text-white shadow-lg sm:p-8">
+              <div
+                aria-hidden="true"
+                className="bg-grid-subtle pointer-events-none absolute inset-0 opacity-70"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-amber-400/10 blur-3xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-emerald-400/10 blur-3xl"
+              />
+
+              <div className="relative flex flex-col">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                    Name &amp; Meaning
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-semibold text-brand-100">
+                    <ShoppingBag size={13} className="text-amber-300" aria-hidden="true" />
+                    Bechedaw
+                  </span>
+                </div>
+
+                <div className="mt-6">
+                  <p className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                    &ldquo;Bechedaw&rdquo;
+                  </p>
+                  <p className="mt-2 text-sm font-medium text-brand-100/85">
+                    Inspired by the Bangla word for &ldquo;sold&rdquo;.
+                  </p>
+                </div>
+
+                <div className="mt-6 space-y-2.5 rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur-sm">
+                  {[
+                    {
+                      icon: UserCheck,
+                      title: 'Admin-reviewed sellers',
+                      sub: 'Applications checked before anyone can list',
+                    },
+                    {
+                      icon: ShieldCheck,
+                      title: 'Moderated public listings',
+                      sub: 'Items stay pending until verified for quality',
+                    },
+                    {
+                      icon: Wallet,
+                      title: 'Transparent BDT checkout',
+                      sub: 'Tracked orders, printable invoices & verified reviews',
+                    },
+                  ].map(({ icon: Icon, title, sub }) => (
+                    <div
+                      key={title}
+                      className="flex items-start gap-3 rounded-xl bg-white/[0.05] px-3 py-2.5"
+                    >
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600/40 text-amber-300 ring-1 ring-white/10">
+                        <Icon size={15} aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-white sm:text-sm">{title}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-brand-100/75">{sub}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <blockquote className="mt-6 border-t border-white/15 pt-4 text-sm font-medium leading-relaxed text-brand-100/95">
+                  &ldquo;Every listing reviewed. Every seller vetted. Every payment verified.&rdquo;
+                </blockquote>
+              </div>
             </div>
           </RevealSection>
         </div>
