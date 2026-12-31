@@ -280,9 +280,7 @@ export default function Navbar() {
           <span className="rounded-xl bg-brand-600 p-1.5 text-white">
             <ShoppingBag size={17} />
           </span>
-          <span>
-            Bechedaw<span className="text-amber-500">.</span>
-          </span>
+          <span>Bechedaw</span>
         </Link>
 
         {/* Inline Search Bar (Tablet md+ and Desktop — positioned left of Notification) */}
